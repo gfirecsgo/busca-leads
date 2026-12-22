@@ -1,6 +1,6 @@
 @echo off
 rem Abre o Radar de Negocios: liga o app se estiver desligado e abre o navegador.
-rem O app roda so neste computador (localhost). Fechar a janela "Radar de Negocios - servidor" desliga o app.
+rem O app roda so neste computador (localhost), numa janela minimizada na barra de tarefas (o titulo vira "next-server"). Fechar essa janela desliga o app.
 setlocal
 cd /d "%~dp0.."
 set "URL=http://localhost:3000"
@@ -31,6 +31,6 @@ exit /b %errorlevel%
 
 :erro
 echo.
-echo Nao consegui ligar o app. Veja a janela "Radar de Negocios - servidor" para saber o motivo.
+echo Nao consegui ligar o app. Veja a janela minimizada "next-server" na barra de tarefas para saber o motivo.
 pause
 exit /b 1
