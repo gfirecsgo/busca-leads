@@ -12,6 +12,7 @@ import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
 import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
 import type { Local } from "@/lib/local";
+import { baixarPlanilha } from "@/lib/planilha";
 
 const ROTULO_TEL = { celular: "Celular", fixo: "Fixo", outro: "Outro", nenhum: "Sem telefone" };
 const STATUS: { v: StatusLead; r: string }[] = [
@@ -466,6 +467,14 @@ function MinhaLista({
             {s.r} <span className="text-texto/45">{lista.filter((l) => l.status === s.v).length}</span>
           </Aba>
         ))}
+        <button
+          onClick={() => baixarPlanilha(lista)}
+          title="Baixar a lista em planilha (abre no Excel)"
+          className="ml-auto flex items-center gap-2 rounded-full border border-linha bg-painel px-4 py-2 text-sm text-texto/80 transition hover:bg-painel-claro hover:text-texto"
+        >
+          <Icone d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+          Baixar planilha
+        </button>
       </div>
       {ver === "retorno" && (
         <p className="mt-4 max-w-2xl text-sm text-texto/60">
