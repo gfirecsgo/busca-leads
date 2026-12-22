@@ -2,14 +2,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Lead, Negocio, StatusLead } from "./tipos";
 
-const CHAVE = "busca-leads:lista";
+const CHAVE = "radar-negocios:lista";
+/** Nome antigo do app: a lista salva antes da troca de nome continua valendo. */
+const CHAVE_ANTIGA = "busca-leads:lista";
 
 export function useMinhaLista() {
   const [lista, setLista] = useState<Lead[]>([]);
 
   useEffect(() => {
     try {
-      const salvo = localStorage.getItem(CHAVE);
+      const salvo = localStorage.getItem(CHAVE) ?? localStorage.getItem(CHAVE_ANTIGA);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega uma vez do navegador
       if (salvo) setLista(JSON.parse(salvo));
     } catch {}

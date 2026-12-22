@@ -17,8 +17,8 @@ function Pino({ n, i, ativo }: { n: Negocio; i: number; ativo: boolean }) {
   return (
     <span
       className={`grid size-7 place-items-center rounded-full text-[12px] font-semibold shadow-lg transition-transform ${
-        quente ? "bg-[#f2876f] text-[#1a0f0c]" : "bg-[#3a3a3f] text-white/80"
-      } ${ativo ? "scale-125 ring-2 ring-white" : ""}`}
+        quente ? "bg-quente text-white" : "bg-tinta text-papel"
+      } ${ativo ? "scale-125 ring-2 ring-radar" : ""}`}
     >
       {i + 1}
     </span>
@@ -48,7 +48,7 @@ function Esboco({ negocios, selecionado, onSelecionar }: Props) {
   const [a, b, c, d] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
   const px = (v: number, lo: number, hi: number) => (hi === lo ? 50 : 12 + ((v - lo) / (hi - lo)) * 72);
   return (
-    <div className="relative h-full w-full bg-[radial-gradient(#ffffff10_1px,transparent_1px)] [background-size:18px_18px]">
+    <div className="relative h-full w-full bg-[radial-gradient(#15201b14_1px,transparent_1px)] [background-size:18px_18px]">
       {negocios.map((n, i) => (
         <button
           key={n.id}
@@ -59,14 +59,14 @@ function Esboco({ negocios, selecionado, onSelecionar }: Props) {
           <Pino n={n} i={i} ativo={n.id === selecionado} />
         </button>
       ))}
-      <p className="absolute right-3 top-2 text-[11px] text-white/35">Mapa ilustrativo: falta a chave do Google</p>
+      <p className="absolute right-3 top-2 text-[11px] text-tinta/45">Mapa ilustrativo: falta a chave do Google</p>
     </div>
   );
 }
 
 function Vazio() {
   return (
-    <div className="grid h-full place-items-center bg-[radial-gradient(#ffffff10_1px,transparent_1px)] [background-size:18px_18px] text-sm text-white/35">
+    <div className="grid h-full place-items-center bg-[radial-gradient(#15201b14_1px,transparent_1px)] [background-size:18px_18px] text-sm text-tinta/45">
       Os negócios aparecem aqui
     </div>
   );
@@ -79,7 +79,7 @@ export default function Mapa(props: Props) {
     <APIProvider apiKey={chave} language="pt-BR" region="BR">
       <Map
         mapId="DEMO_MAP_ID"
-        colorScheme="DARK"
+        colorScheme="LIGHT"
         defaultCenter={{ lat: -15.78, lng: -47.93 }}
         defaultZoom={4}
         disableDefaultUI

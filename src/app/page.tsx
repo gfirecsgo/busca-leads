@@ -1,5 +1,5 @@
-import BuscaLeads from "@/components/BuscaLeads";
+import RadarNegocios from "@/components/RadarNegocios";
 
 export default function Page() {
-  return <BuscaLeads />;
+  return <RadarNegocios />;
 }
