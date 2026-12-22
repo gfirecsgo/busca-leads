@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesclar, type LinhaNuvem } from "./nuvem";
+import { daNuvem, mesclar, paraNuvem, type LinhaNuvem } from "./nuvem";
 import type { Lead } from "./tipos";
 
 const lead = (id: string, x: Partial<Lead> = {}): Lead =>
@@ -31,5 +31,23 @@ describe("mesclar", () => {
     const l = lead("a");
     const { lista } = mesclar([l], [linha(l, { removido: true, atualizado_em: "2026-12-22T00:00:00Z" })]);
     expect(lista).toEqual([]);
+  });
+});
+
+describe("o que vai para a nuvem", () => {
+  it("não leva nome, telefone nem outros dados do Google", () => {
+    const l = lead("a", { nome: "Barbearia X", telefone: "(27) 9999-0000", lat: 1, lng: 2, nicho: "Barbearia", status: "enviado" });
+    const d = paraNuvem(l);
+    expect(d).toMatchObject({ id: "a", nicho: "Barbearia", status: "enviado" });
+    expect(d).not.toHaveProperty("nome");
+    expect(d).not.toHaveProperty("telefone");
+    expect(d).not.toHaveProperty("lat");
+  });
+  it("na volta, junta com os dados do navegador ou aponta para o Google Maps", () => {
+    const l = lead("a", { nome: "Barbearia X", status: "novo" });
+    expect(daNuvem({ id: "a", status: "respondeu" }, l)).toMatchObject({ nome: "Barbearia X", status: "respondeu" });
+    const so = daNuvem({ id: "ChIJ1", status: "nao_contatar" as Lead["status"] });
+    expect(so.googleUrl).toContain("place_id:ChIJ1");
+    expect(so.status).toBe("nao_contatar");
   });
 });

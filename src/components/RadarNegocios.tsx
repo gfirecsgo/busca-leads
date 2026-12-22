@@ -356,7 +356,14 @@ function MinhaLista({
         {mostrados.map((l) => (
           <li key={l.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{l.nome}</p>
+              <p className="truncate font-medium">
+                {l.nome}
+                {!l.endereco && l.googleUrl && (
+                  <a href={l.googleUrl} target="_blank" rel="noreferrer" className="ml-2 text-[13px] font-normal text-fosforo underline-offset-4 hover:underline">
+                    ver no Google Maps
+                  </a>
+                )}
+              </p>
               <p className="mt-1 text-[13px] text-texto/60">
                 {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
               </p>

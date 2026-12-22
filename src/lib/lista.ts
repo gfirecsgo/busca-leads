@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { Lead, Negocio, StatusLead } from "./tipos";
-import { mesclar, nuvem, type LinhaNuvem } from "./nuvem";
+import { mesclar, nuvem, paraNuvem, type LinhaNuvem } from "./nuvem";
 
 const CHAVE = "radar-negocios:lista";
 /** Nome antigo do app: a lista salva antes da troca de nome continua valendo. */
@@ -14,7 +14,7 @@ async function subir(leads: Lead[], removidos: string[] = []) {
   if (!nuvem || (!leads.length && !removidos.length)) return;
   const agora = new Date().toISOString();
   const linhas = [
-    ...leads.map((l) => ({ id: l.id, dados: l, removido: false, atualizado_em: l.atualizadoEm ?? agora })),
+    ...leads.map((l) => ({ id: l.id, dados: paraNuvem(l), removido: false, atualizado_em: l.atualizadoEm ?? agora })),
     ...removidos.map((id) => ({ id, dados: { id }, removido: true, atualizado_em: agora })),
   ];
   const { error } = await nuvem.from("leads").upsert(linhas, { onConflict: "user_id,id" });

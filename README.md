@@ -51,6 +51,8 @@ Sem isso, a Minha lista fica só no navegador. Para guardar na nuvem e não perd
 3. Em **Project Settings > API**, copie a URL e a chave publicável para `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`.
 4. No app, clique em **Salvar a lista na nuvem** e entre pelo link que chega no e-mail. A lista que já estava no navegador sobe sozinha.
 
+Na nuvem vão só o place ID e o que é seu: nicho, status, datas, anotações e os contatos lidos do site do negócio. Nome, telefone e endereço vêm do Google e ficam só no navegador, porque os termos do Google Maps Platform só deixam guardar o place ID. Num aparelho novo, cada contato aparece com um link para abrir no Google Maps.
+
 ## Publicar na Vercel
 
 Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as duas variáveis acima em **Settings > Environment Variables**.
