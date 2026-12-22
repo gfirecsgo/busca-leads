@@ -150,7 +150,7 @@ export default function RadarNegocios() {
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
     if (!numero || naoContatar.has(n.id)) return;
-    if (envios.atingido) return setLimiteAviso(true);
+    if (!envios.podeMandar()) return setLimiteAviso(true);
     envios.registrar();
     window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
@@ -159,7 +159,7 @@ export default function RadarNegocios() {
   function enviarRetorno(l: Lead) {
     const numero = melhorWhats(l);
     if (!numero) return;
-    if (envios.atingido) return setLimiteAviso(true);
+    if (!envios.podeMandar()) return setLimiteAviso(true);
     envios.registrar();
     window.open(linkWhatsApp(numero, montarMensagem(l, l.nicho, MODELO_RETORNO)), "_blank");
     marcarRetorno(l.id);

@@ -35,7 +35,7 @@ function ler<T>(chave: string): T | null {
 }
 
 export function useEnvios() {
-  const [contagem, setContagem] = useState<Contagem>({ dia: hoje(), qtd: 0 });
+  const [contagem, setContagem] = useState<Contagem>({ dia: "", qtd: 0 });
   const [limite, setLimiteEstado] = useState(LIMITE_PADRAO);
 
   useEffect(() => {
@@ -51,12 +51,19 @@ export function useEnvios() {
     setContagem(nova);
   }, []);
 
+  /** Relê a contagem (pode ter virado o dia com a página aberta) e diz se ainda dá para mandar. */
+  const podeMandar = useCallback(() => {
+    const atual = contagemDeHoje(ler<Contagem>(CHAVE));
+    setContagem(atual);
+    return atual.qtd < limite;
+  }, [limite]);
+
   const setLimite = useCallback((v: number) => {
     const n = limiteValido(v);
     localStorage.setItem(CHAVE_LIMITE, JSON.stringify(n));
     setLimiteEstado(n);
   }, []);
 
-  const qtd = contagemDeHoje(contagem).qtd;
-  return { qtd, limite, atingido: qtd >= limite, registrar, setLimite };
+  const qtd = contagem.qtd;
+  return { qtd, limite, atingido: qtd >= limite, podeMandar, registrar, setLimite };
 }
