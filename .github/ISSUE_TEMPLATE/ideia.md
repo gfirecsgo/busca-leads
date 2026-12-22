@@ -1,6 +1,6 @@
 ---
 name: Ideia ou melhoria
-about: Sugira algo novo para o Busca Leads
+about: Sugira algo novo para o Radar de Negócios
 labels: ideia
 ---
 

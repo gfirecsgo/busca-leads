@@ -1,6 +1,6 @@
 # Como contribuir
 
-O Busca Leads é aberto e feito pela comunidade. Toda ajuda conta: corrigir um erro, melhorar um texto, adicionar um nicho ou construir um item do [Roadmap](README.md#roadmap).
+O Radar de Negócios é aberto e feito pela comunidade. Toda ajuda conta: corrigir um erro, melhorar um texto, adicionar um nicho ou construir um item do [Roadmap](README.md#roadmap).
 
 ## Antes de começar
 

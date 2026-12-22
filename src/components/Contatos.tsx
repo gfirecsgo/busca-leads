@@ -37,7 +37,7 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
       {c?.whatsapps
         .filter((w) => w !== n.whatsapp)
         .map((w) => (
-          <Chip key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site" cor="text-[#25d366]">
+          <Chip key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site" cor="text-[#4ade80]">
             WhatsApp {formatar(w)}
           </Chip>
         ))}
@@ -46,13 +46,13 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
           ✉ {copiado === e ? "copiado" : e}
         </Chip>
       ))}
-      {c?.instagram && <Chip href={c.instagram} cor="text-[#e1306c]">Instagram {usuario(c.instagram)}</Chip>}
-      {c?.facebook && <Chip href={c.facebook} cor="text-[#6ea2ff]">Facebook</Chip>}
+      {c?.instagram && <Chip href={c.instagram} cor="text-[#f472b6]">Instagram {usuario(c.instagram)}</Chip>}
+      {c?.facebook && <Chip href={c.facebook} cor="text-[#7aa7ff]">Facebook</Chip>}
       {c?.tiktok && <Chip href={c.tiktok}>TikTok {usuario(c.tiktok)}</Chip>}
-      {c?.linkedin && <Chip href={c.linkedin} cor="text-[#5aa7e6]">LinkedIn</Chip>}
-      {c?.youtube && <Chip href={c.youtube} cor="text-[#ff5a5a]">YouTube</Chip>}
-      {c?.status === "pendente" && <span className="animate-pulse text-white/35">lendo o site…</span>}
-      {c?.status === "falhou" && <span className="text-white/30">não deu para ler o site</span>}
+      {c?.linkedin && <Chip href={c.linkedin} cor="text-[#6fb3ff]">LinkedIn</Chip>}
+      {c?.youtube && <Chip href={c.youtube} cor="text-[#ff7b7b]">YouTube</Chip>}
+      {c?.status === "pendente" && <span className="animate-pulse text-texto/45">lendo o site…</span>}
+      {c?.status === "falhou" && <span className="text-texto/45">não deu para ler o site</span>}
       {!c?.instagram && c?.status !== "pendente" && (
         <Chip href={buscaInsta} titulo="Procurar o Instagram no Google">
           Procurar Instagram
@@ -63,9 +63,9 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
 }
 
 function Chip({
-  children, href, onClick, titulo, cor = "text-white/70",
+  children, href, onClick, titulo, cor = "text-texto/70",
 }: { children: React.ReactNode; href?: string; onClick?: () => void; titulo?: string; cor?: string }) {
-  const cls = `max-w-full truncate rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 transition hover:bg-white/[0.08] ${cor}`;
+  const cls = `max-w-full truncate rounded-full border border-linha bg-painel px-2.5 py-1 transition hover:bg-painel-claro ${cor}`;
   return href ? (
     <a href={href} target="_blank" rel="noreferrer" title={titulo} className={cls}>{children}</a>
   ) : (

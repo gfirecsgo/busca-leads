@@ -1,6 +1,6 @@
-# Busca Leads
+# Radar de Negócios
 
-Ache negócios locais sem site, bairro por bairro, e mande a mensagem pronta pelo WhatsApp.
+Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
 1. **Busque um nicho num bairro.** Cada busca traz até 20 negócios do Google Maps, na lista e no mapa.
 2. **Veja quem não tem site.** Sem site, só Instagram, só Facebook, só WhatsApp ou site provisório (Linktree, Google Sites, Wix grátis…) vêm primeiro. O app também diz se o telefone é celular ou fixo.
@@ -8,11 +8,11 @@ Ache negócios locais sem site, bairro por bairro, e mande a mensagem pronta pel
 4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
 
 <p align="center">
-  <img src="docs/previa.png" alt="Busca Leads no computador" width="72%">
-  <img src="docs/previa-celular.png" alt="Busca Leads no celular" width="24%">
+  <img src="docs/previa.png" alt="Radar de Negócios no computador" width="72%">
+  <img src="docs/previa-celular.png" alt="Radar de Negócios no celular" width="24%">
 </p>
 
-> **Projeto aberto e em construção.** A interface está pronta e roda em modo demonstração. A busca real no Google e a leitura dos sites ainda precisam ser testadas com uma chave de verdade. Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
+> **Projeto aberto e em construção.** A busca real no Google e a leitura dos sites já foram testadas com uma chave de verdade (20 barbearias num bairro de Vitória-ES, 13 sem site próprio). Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
 
 Sem chave do Google, o app roda em **modo demonstração**, com negócios de exemplo.
 
@@ -28,13 +28,18 @@ npm run dev
 
 Abra http://localhost:3000.
 
-## Pegar a chave do Google
+## Pegar as chaves do Google
 
 1. Entre em [console.cloud.google.com](https://console.cloud.google.com) e crie um projeto.
-2. Vincule uma conta de faturamento (o Google pede cartão, mas tem uma cota grátis por mês). Crie também um alerta de orçamento.
+2. Vincule uma conta de faturamento (o Google pede cartão, mas tem uma cota grátis por mês). Crie também um orçamento com alerta por e-mail.
 3. Em **APIs e serviços > Biblioteca**, ative **Places API (New)** e **Maps JavaScript API**.
-4. Em **APIs e serviços > Credenciais**, crie uma **Chave de API** e, em "Restrições de API", deixe só essas duas marcadas.
-5. Cole a chave em `GOOGLE_MAPS_API_KEY` e em `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`.
+4. Em **APIs e serviços > Credenciais**, crie **duas** chaves de API:
+   - **Chave do servidor:** em "Restrições de API", deixe só **Places API (New)**. Ela vai em `GOOGLE_MAPS_API_KEY`.
+   - **Chave do mapa:** em "Restrições de API", deixe só **Maps JavaScript API**, e em "Restrições de aplicativos" escolha **Sites** com `http://localhost:3000/*` (e o endereço do seu site, se publicar). Ela vai em `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`.
+   Se trocar uma pela outra, a busca dá erro 403 e o mapa mostra `ApiTargetBlockedMapError`.
+5. **Para não pagar nada**, em **Google Maps Platform > Cotas** limite por dia: `SearchTextRequest per day` (por exemplo 20, que fica dentro das 1.000 grátis por mês), as outras cotas diárias da Places API (New) em 0 e `Map loads per day` da Maps JavaScript API em 100. O orçamento do Google só avisa; quem bloqueia de verdade são as cotas.
+
+Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota.
 
 ## Publicar na Vercel
 
@@ -54,7 +59,8 @@ Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
 O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está começando.
 
 **Deixar pronto para uso de verdade**
-- [ ] Testar a busca real com uma chave do Google e ajustar a classificação de site e telefone
+- [x] Testar a busca real com uma chave do Google
+- [ ] Ajustar a classificação de site e telefone com mais buscas reais
 - [ ] Testar a leitura de contatos em sites reais de vários nichos
 - [ ] Publicar uma versão na Vercel
 - [ ] Limitar o uso das rotas da API (por exemplo, buscas por hora por pessoa), para quem publicar não pagar a conta do Google de estranhos

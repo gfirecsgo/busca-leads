@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-plex);
+  --font-display: var(--font-chakra);
+}
+
+@theme {
+  /* noite de radar: fundos puxados para o verde, nunca preto neutro */
+  --color-fundo: #06110d;
+  --color-painel: #0b1b15;
+  --color-painel-claro: #12271e;
+  --color-linha: #1c3a2d;
+  --color-texto: #d9f2e5;
+  /* fósforo: só no que importa (alvos, botão principal, feixe) */
+  --color-fosforo: #39ff88;
+  --color-ambar: #ffc04d;
 }
 
 html {
@@ -10,7 +22,13 @@ html {
 }
 
 body {
-  background: #0b0a0d;
-  color: #f2f0f3;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  background-color: var(--color-fundo);
+  background-image: radial-gradient(1200px 600px at 15% -10%, #0f2a1e 0%, transparent 60%);
+  background-repeat: no-repeat;
+  color: var(--color-texto);
+  font-family: var(--font-plex), system-ui, sans-serif;
+}
+
+::selection {
+  background: #39ff8840;
 }
