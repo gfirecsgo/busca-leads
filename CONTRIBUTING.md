@@ -24,6 +24,7 @@ O Busca Leads é aberto e feito pela comunidade. Toda ajuda conta: corrigir um e
    ```bash
    npm run lint
    npm run typecheck
+   npm test
    npm run build
    ```
 

@@ -70,14 +70,15 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
 
 **Qualidade**
-- [ ] 🌱 Testes automáticos para `classificar.ts` e `extrair.ts`
+- [x] Testes automáticos para `classificar.ts`, `extrair.ts` e `mensagem.ts` (`npm test`)
+- [ ] 🌱 Testes para as rotas da API, com respostas do Google simuladas
 - [ ] Acessibilidade: navegação pelo teclado e leitor de tela na lista e no mapa
 
 Tem outra ideia? [Abra uma issue](../../issues/new/choose).
 
 ## Como contribuir
 
-Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do Roadmap e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos e build).
+Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do Roadmap e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos, testes e build).
 
 ## Licença
 
