@@ -29,6 +29,10 @@ npm run dev
 
 Abra http://localhost:3000.
 
+### Atalho no Windows
+
+Para abrir o app com dois cliques, rode uma vez `scripts\criar-atalho.ps1` (botão direito > Executar com o PowerShell). Ele cria o atalho **Radar de Negócios** na Área de Trabalho. O atalho liga o app, se estiver desligado, e abre o navegador. Para desligar, feche a janela "Radar de Negocios - servidor".
+
 ## Pegar as chaves do Google
 
 1. Entre em [console.cloud.google.com](https://console.cloud.google.com) e crie um projeto.
