@@ -33,6 +33,7 @@ O Radar de Negócios é aberto e feito pela comunidade. Toda ajuda conta: corrig
 ## Combinados
 
 - Textos da interface em **português do Brasil**, simples e diretos.
+- O README existe em português ([README.md](README.md)) e em inglês ([README.en.md](README.en.md)). Ao mudar um, mude o outro no mesmo pull request.
 - Nunca coloque chaves, senhas ou tokens no código. Use o `.env.local`, que não vai para o GitHub.
 - Respeite os dados dos negócios: use só informação pública e não guarde mais do que o app precisa.
 - Ao contribuir, você concorda que seu código fica sob a [licença MIT](LICENSE) do projeto.

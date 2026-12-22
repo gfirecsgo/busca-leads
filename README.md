@@ -1,5 +1,7 @@
 # Radar de Negócios
 
+**Português** | [English](README.en.md)
+
 Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
 <p align="center">
@@ -93,7 +95,7 @@ Na Netlify, crie o projeto a partir do repositório e adicione `SO_PREVIA=1` em 
 ## Como funciona
 
 - `src/app/api/buscar` acha o centro do bairro pelo OpenStreetMap (grátis, sem gastar cota do Google), chama a busca de texto da Places API (New) limitada a um quadrado em volta do raio, tira o que ficou fora do círculo e classifica cada negócio.
-- `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
+- `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato), extrai e-mails, WhatsApp e redes sociais e procura sinais de site fraco (`src/lib/qualidade.ts`).
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
 - "Minha lista" fica salva no navegador (localStorage). Quem recebeu mensagem e não respondeu em 3 dias aparece em "Retornar", com uma segunda mensagem pronta (`src/lib/retorno.ts`), no máximo 2 vezes.
 - "Bairros varridos" guarda cada busca com o seu círculo (`src/lib/varreduras.ts`). Antes de gastar uma busca do Google, `src/app/api/local` acha o centro de graça e o app avisa se a área já foi varrida para o mesmo nicho. Só o círculo, o nicho e as contagens ficam guardados, porque os termos do Google não deixam guardar os dados dos lugares.
@@ -120,6 +122,7 @@ Itens com 🌱 são bons para quem está começando.
 - [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
 - [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
 - [ ] 🌱 Atalho para abrir o app no macOS e no Linux
+- [ ] 🌱 Versão em inglês da interface do app
 
 **Já feito**
 - [x] Busca real com raio e classificação de quem não tem site
