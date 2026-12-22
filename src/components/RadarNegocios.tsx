@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
-import Mapa from "./Mapa";
+import Mapa, { MapaVarridos } from "./Mapa";
+import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
 import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
@@ -37,7 +38,8 @@ export default function RadarNegocios() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"sem" | "todos">("todos");
-  const [aba, setAba] = useState<"resultados" | "lista">("resultados");
+  const [aba, setAba] = useState<"resultados" | "lista" | "varridos">("resultados");
+  const [aviso, setAviso] = useState<Varredura | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [editandoModelo, setEditandoModelo] = useState(false);
   const [modelo, setModelo] = useState(() =>
@@ -45,15 +47,29 @@ export default function RadarNegocios() {
   );
   const { lista, salvar, mudarStatus, marcarRetorno, remover } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
+  const { historico, registrar, apagar } = useVarreduras();
   const naoContatar = useMemo(() => new Set(lista.filter((l) => l.status === "nao_contatar").map((l) => l.id)), [lista]);
   const qtdRetorno = useMemo(() => lista.filter((l) => precisaRetorno(l)).length, [lista]);
 
-  async function buscar(e: React.FormEvent) {
-    e.preventDefault();
+  async function buscar(e?: React.FormEvent, mesmoAssim = false) {
+    e?.preventDefault();
     if (!regiao.trim()) return setErro("Digite o bairro e a cidade.");
     setCarregando(true);
     setErro(null);
+    setAviso(null);
     try {
+      if (!mesmoAssim) {
+        // acha o centro de graça e confere se essa área já foi varrida, antes de gastar uma busca do Google
+        const l = await fetch("/api/local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ regiao }),
+        });
+        const jl = await l.json();
+        if (!l.ok) throw new Error(jl.erro ?? "Não deu certo. Tente de novo.");
+        const repetida = acharRepetida(historico, nicho, jl.centro, raioKm);
+        if (repetida) return setAviso(repetida);
+      }
       const r = await fetch("/api/buscar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -74,6 +90,15 @@ export default function RadarNegocios() {
       setDemo(j.demo);
       if (!j.demo) void lerSites(comStatus);
       setBuscado({ nicho, regiao: regiao.trim(), centro: j.centro, raioKm: j.raioKm });
+      registrar({
+        nicho,
+        regiao: regiao.trim(),
+        centro: j.centro,
+        raioKm: j.raioKm,
+        total: comStatus.length,
+        semSite: comStatus.filter((n) => semSiteProprio(n.situacao)).length,
+        demo: j.demo,
+      });
       setAba("resultados");
       setSelecionado(null);
     } catch (e) {
@@ -207,6 +232,29 @@ export default function RadarNegocios() {
         </button>
       </form>
       {erro && <p className="mt-3 text-center text-sm text-fosforo">{erro}</p>}
+      {aviso && (
+        <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-4 sm:flex-row sm:items-center">
+          <p className="flex-1 text-sm text-texto/85">
+            Você já varreu <b className="font-semibold text-texto">{aviso.nicho.toLowerCase()}</b> nessa área em{" "}
+            {new Date(aviso.quando).toLocaleDateString("pt-BR")} ({rotuloRaio(aviso.raioKm)} de {aviso.centro.nome}):{" "}
+            {aviso.total} negócios, {aviso.semSite} sem site. Quem você salvou está na Minha lista. Varrer de novo gasta 1 busca do Google.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={() => setAviso(null)}
+              className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110"
+            >
+              Não varrer
+            </button>
+            <button
+              onClick={() => buscar(undefined, true)}
+              className="rounded-full border border-ambar/50 px-4 py-2 text-sm text-ambar transition hover:bg-ambar/10"
+            >
+              Varrer de novo
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-10 flex w-fit gap-1 rounded-full border border-linha p-1 text-sm">
         <Aba ativa={aba === "resultados"} onClick={() => setAba("resultados")}>
@@ -219,6 +267,9 @@ export default function RadarNegocios() {
               {qtdRetorno}
             </span>
           )}
+        </Aba>
+        <Aba ativa={aba === "varridos"} onClick={() => setAba("varridos")}>
+          Bairros varridos <span className="text-texto/45">{historico.length}</span>
         </Aba>
       </div>
 
@@ -298,7 +349,7 @@ export default function RadarNegocios() {
             />
           </div>
         </section>
-      ) : (
+      ) : aba === "lista" ? (
         <MinhaLista
           lista={lista}
           onStatus={mudarStatus}
@@ -306,6 +357,8 @@ export default function RadarNegocios() {
           onMensagem={(l) => enviar(l, l.nicho, l.regiao)}
           onRetorno={enviarRetorno}
         />
+      ) : (
+        <Varridos historico={historico} onApagar={apagar} />
       )}
 
       {editandoModelo && (
@@ -469,6 +522,68 @@ function MinhaLista({
           })}
         </ul>
       )}
+    </section>
+  );
+}
+
+function Varridos({
+  historico, onApagar,
+}: { historico: Varredura[]; onApagar: (id: string) => void }) {
+  const nichos = [...new Set(historico.map((v) => v.nicho))].sort();
+  const [filtro, setFiltro] = useState<string>("todos");
+  const [ativa, setAtiva] = useState<string | null>(null);
+  const mostrados = [...historico]
+    .filter((v) => filtro === "todos" || v.nicho === filtro)
+    .sort((a, b) => b.quando.localeCompare(a.quando));
+  const areas = mostrados.map((v) => ({ id: v.id, centro: v.centro, raioKm: v.raioKm, rotulo: `${v.nicho}, ${v.centro.nome}` }));
+  return (
+    <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_400px]">
+      <div className="min-w-0">
+        <p className="max-w-2xl text-sm text-texto/60">
+          Cada busca fica guardada aqui com o seu círculo. Se você varrer de novo uma área já coberta no mesmo nicho, o app
+          avisa antes de gastar a busca. Os negócios em si não ficam guardados aqui (as regras do Google não deixam): salve os
+          que interessam na Minha lista.
+        </p>
+        {nichos.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-1 text-sm">
+            <Aba ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos</Aba>
+            {nichos.map((n) => (
+              <Aba key={n} ativa={filtro === n} onClick={() => setFiltro(n)}>{n}</Aba>
+            ))}
+          </div>
+        )}
+        {mostrados.length === 0 ? (
+          <p className="mt-6 text-texto/60">Nenhum bairro varrido ainda. Faça uma busca e ela aparece aqui.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
+            {mostrados.map((v) => (
+              <li
+                key={v.id}
+                onMouseEnter={() => setAtiva(v.id)}
+                onMouseLeave={() => setAtiva(null)}
+                className={`flex flex-col gap-3 px-4 py-4 transition sm:flex-row sm:items-center ${ativa === v.id ? "bg-ambar/[0.06]" : ""}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {v.nicho} <span className="text-texto/50">em</span> {v.centro.nome}
+                  </p>
+                  <p className="mt-1 text-[13px] text-texto/60">
+                    {rotuloRaio(v.raioKm)} de raio, {new Date(v.quando).toLocaleDateString("pt-BR")}.{" "}
+                    <span className="text-fosforo/90">{v.semSite} sem site</span> de {v.total}
+                    {v.demo && ", demonstração"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => onApagar(v.id)} title="Apagar do histórico" className={botaoRedondo}>×</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="relative h-[360px] overflow-hidden rounded-2xl border border-linha lg:sticky lg:top-4 lg:h-[520px]">
+        <MapaVarridos areas={areas} ativa={ativa} />
+      </div>
     </section>
   );
 }

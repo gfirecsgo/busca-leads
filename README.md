@@ -58,6 +58,7 @@ Importe o repositório em [vercel.com/new](https://vercel.com/new). Para publica
 - `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
 - "Minha lista" fica salva no navegador (localStorage). Quem recebeu mensagem e não respondeu em 3 dias aparece em "Retornar", com uma segunda mensagem pronta (`src/lib/retorno.ts`), no máximo 2 vezes.
+- "Bairros varridos" guarda cada busca com o seu círculo (`src/lib/varreduras.ts`). Antes de gastar uma busca do Google, `src/app/api/local` acha o centro de graça e o app avisa se a área já foi varrida para o mesmo nicho. Só o círculo, o nicho e as contagens ficam guardados, porque os termos do Google não deixam guardar os dados dos lugares.
 
 Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
 
@@ -81,6 +82,7 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
 - [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
 - [ ] Avisar quando um negócio já foi contatado em outra busca
+- [x] Mapa dos bairros já varridos, com aviso antes de repetir uma busca
 - [x] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
 - [x] Lembrete de retorno para quem não respondeu, com segunda mensagem pronta
 
