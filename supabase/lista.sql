@@ -4,6 +4,7 @@
 -- Quem pode usar a lista na nuvem. Ninguém lê esta tabela pela API.
 create table public.donos (email text primary key);
 alter table public.donos enable row level security;
+revoke all on table public.donos from anon, authenticated;
 
 create or replace function public.e_dono() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -23,6 +24,8 @@ create table public.leads (
   primary key (user_id, id)
 );
 alter table public.leads enable row level security;
+revoke all on table public.leads from anon, authenticated;
+grant select, insert, update on table public.leads to authenticated;
 
 create policy "dono le os seus" on public.leads for select to authenticated
   using ((select auth.uid()) = user_id and (select public.e_dono()));

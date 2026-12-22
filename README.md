@@ -44,7 +44,7 @@ Para abrir o app com dois cliques, rode uma vez `scripts\criar-atalho.ps1` (bot�
    Se trocar uma pela outra, a busca dá erro 403 e o mapa mostra `ApiTargetBlockedMapError`.
 5. **Para não pagar nada**, em **Google Maps Platform > Cotas** limite por dia: `SearchTextRequest per day` (por exemplo 20, que fica dentro das 1.000 grátis por mês), as outras cotas diárias da Places API (New) em 0 e `Map loads per day` da Maps JavaScript API em 100. O orçamento do Google só avisa; quem bloqueia de verdade são as cotas.
 
-Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota.
+Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota. As rotas da API só respondem à tela do app aberta em `localhost`; para abrir de outro endereço (por exemplo, do celular na mesma rede), coloque esse endereço em `HOSTS_DA_API` no `.env.local`.
 
 ## Lista na nuvem (opcional)
 
@@ -89,7 +89,7 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] Testar a leitura de contatos em sites reais de vários nichos
 - [x] Publicar as prévias de site (Netlify, com `SO_PREVIA=1`)
 - [ ] Limitar o uso das rotas da API (por exemplo, buscas por hora por pessoa), para quem publicar não pagar a conta do Google de estranhos
-- [ ] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio (hoje só olha o nome)
+- [x] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio
 
 **Novidades**
 - [x] "Minha lista" na nuvem (Supabase) com login por e-mail

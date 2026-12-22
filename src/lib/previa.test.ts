@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codificar, decodificar, linkPrevia, montarDadosPrevia, whatsComDdi } from "./previa";
+import { codificar, decodificar, linkPrevia, montarDadosPrevia, usuarioInstagram, whatsComDdi, type DadosPrevia } from "./previa";
 import type { Negocio } from "./tipos";
 
 const n = {
@@ -20,6 +20,21 @@ describe("prévia", () => {
   it("recusa link quebrado", () => {
     expect(decodificar("lixo")).toBeNull();
     expect(decodificar(codificar({ n: "", c: "x" }))).toBeNull();
+  });
+  it("só aceita o que o app escreveria", () => {
+    const abrir = (d: object) => decodificar(codificar(d as DadosPrevia));
+    const base = { n: "Loja", c: "Barbearia" };
+    expect(abrir({ ...base, c: "Banco" })).toBeNull();
+    expect(abrir({ ...base, n: "Clique em https://golpe.com" })).toBeNull();
+    expect(abrir({ ...base, n: { a: 1 } })).toBeNull();
+    expect(abrir({ ...base, w: "../x", dw: "551", i: "../../x y", r: "5", a: 9, b: ["x"], dn: 3, extra: 1 })).toEqual(base);
+    expect(abrir({ ...base, r: 99, a: 10 })).toEqual(base);
+    expect(abrir({ ...base, dn: "a".repeat(500) })?.dn).toHaveLength(60);
+    expect(decodificar("a".repeat(5000))).toBeNull();
+  });
+  it("tira o usuário do link do Instagram", () => {
+    for (const i of ["https://www.instagram.com/loja.x/?hl=pt", "instagram.com/loja.x", "@loja.x", "loja.x"])
+      expect(usuarioInstagram(i)).toBe("loja.x");
   });
   it("monta o endereço e o número com 55", () => {
     expect(linkPrevia("https://x.app/", { n: "a", c: "b" })).toMatch(/^https:\/\/x\.app\/p\/[\w-]+$/);

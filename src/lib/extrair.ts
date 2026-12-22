@@ -1,6 +1,7 @@
 import type { Contatos } from "./tipos";
 
-const RE_EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+// tamanhos com limite: um site malicioso não consegue travar o app com um texto gigante
+const RE_EMAIL = /[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}/gi;
 const EMAIL_LIXO = /\.(png|jpe?g|gif|webp|svg|css|js)$|sentry|wixpress|example\.|exemplo\.|seudominio|domain\.com|email\.com$|@2x/i;
 
 function primeiro(html: string, re: RegExp, invalidos: RegExp) {
@@ -58,7 +59,7 @@ export function extrairContatos(html: string): Omit<Contatos, "status"> {
 /** Acha o link da página de contato, se houver. */
 export function linkContato(html: string, base: string) {
   const hostBase = new URL(base).host;
-  for (const m of html.matchAll(/href=["']([^"']*(?:contato|contact|fale-conosco|sobre)[^"']*)["']/gi)) {
+  for (const m of html.matchAll(/href=["']([^"']{0,300}(?:contato|contact|fale-conosco|sobre)[^"']{0,300})["']/gi)) {
     if (/^(mailto|tel|javascript):/i.test(m[1])) continue;
     try {
       const u = new URL(m[1], base);

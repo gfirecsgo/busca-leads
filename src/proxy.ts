@@ -1,14 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { podeUsarApi } from "@/lib/acesso";
 
 /**
  * Com SO_PREVIA=1 (o endereço público), só as prévias de site abrem.
  * A busca, a lista e as rotas da API ficam fechadas: elas rodam só no seu computador.
  */
 export function proxy(req: NextRequest) {
-  if (process.env.SO_PREVIA !== "1") return NextResponse.next();
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/p/") || pathname === "/robots.txt" || pathname === "/icon.svg") return NextResponse.next();
-  return new NextResponse("Nada por aqui.", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+  if (process.env.SO_PREVIA === "1") {
+    if (pathname.startsWith("/p/") || pathname === "/robots.txt" || pathname === "/icon.svg") return NextResponse.next();
+    return new NextResponse("Nada por aqui.", { status: 404, headers: { "X-Robots-Tag": "noindex" } });
+  }
+  if (/^\/api(\/|$)/i.test(pathname) && !podeUsarApi(req.headers, process.env.HOSTS_DA_API))
+    return NextResponse.json({ erro: "Este endereço não pode usar a busca." }, { status: 403 });
+  return NextResponse.next();
 }
 
 export const config = {
