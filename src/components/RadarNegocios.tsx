@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Mapa, { MapaVarridos } from "./Mapa";
+import Desempenho from "./Desempenho";
 import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
@@ -38,7 +39,7 @@ export default function RadarNegocios() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"sem" | "todos">("todos");
-  const [aba, setAba] = useState<"resultados" | "lista" | "varridos">("resultados");
+  const [aba, setAba] = useState<"resultados" | "lista" | "varridos" | "desempenho">("resultados");
   const [aviso, setAviso] = useState<Varredura | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [editandoModelo, setEditandoModelo] = useState(false);
@@ -257,7 +258,7 @@ export default function RadarNegocios() {
         </div>
       )}
 
-      <div className="mt-10 flex w-fit gap-1 rounded-full border border-linha p-1 text-sm">
+      <div className="mt-10 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-linha p-1 text-sm">
         <Aba ativa={aba === "resultados"} onClick={() => setAba("resultados")}>
           Resultados <span className="text-texto/45">{negocios.length}</span>
         </Aba>
@@ -271,6 +272,9 @@ export default function RadarNegocios() {
         </Aba>
         <Aba ativa={aba === "varridos"} onClick={() => setAba("varridos")}>
           Bairros varridos <span className="text-texto/45">{historico.length}</span>
+        </Aba>
+        <Aba ativa={aba === "desempenho"} onClick={() => setAba("desempenho")}>
+          Desempenho
         </Aba>
       </div>
 
@@ -358,6 +362,8 @@ export default function RadarNegocios() {
           onMensagem={(l) => enviar(l, l.nicho, l.regiao)}
           onRetorno={enviarRetorno}
         />
+      ) : aba === "desempenho" ? (
+        <Desempenho lista={lista} />
       ) : (
         <Varridos historico={historico} onApagar={apagar} />
       )}
