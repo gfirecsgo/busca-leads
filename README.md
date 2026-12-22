@@ -7,7 +7,12 @@ Ache negócios locais sem site, bairro por bairro, e mande a mensagem pronta pel
 3. **Veja todos os contatos.** Telefone, e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
 4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
 
-![Busca Leads](docs/previa.png)
+<p align="center">
+  <img src="docs/previa.png" alt="Busca Leads no computador" width="72%">
+  <img src="docs/previa-celular.png" alt="Busca Leads no celular" width="24%">
+</p>
+
+> **Projeto aberto e em construção.** A interface está pronta e roda em modo demonstração. A busca real no Google e a leitura dos sites ainda precisam ser testadas com uma chave de verdade. Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
 
 Sem chave do Google, o app roda em **modo demonstração**, com negócios de exemplo.
 
@@ -43,3 +48,37 @@ Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as
 - "Minha lista" fica salva no navegador (localStorage).
 
 Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
+
+## Roadmap
+
+O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está começando.
+
+**Deixar pronto para uso de verdade**
+- [ ] Testar a busca real com uma chave do Google e ajustar a classificação de site e telefone
+- [ ] Testar a leitura de contatos em sites reais de vários nichos
+- [ ] Publicar uma versão na Vercel
+- [ ] Limitar o uso das rotas da API (por exemplo, buscas por hora por pessoa), para quem publicar não pagar a conta do Google de estranhos
+- [ ] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio (hoje só olha o nome)
+
+**Novidades**
+- [ ] "Minha lista" na nuvem (Supabase) com login, para usar no celular e no computador
+- [ ] Mais de 20 resultados por busca, com a próxima página do Google
+- [ ] 🌱 Exportar a lista para planilha (CSV)
+- [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
+- [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
+- [ ] Avisar quando um negócio já foi contatado em outra busca
+- [ ] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
+
+**Qualidade**
+- [ ] 🌱 Testes automáticos para `classificar.ts` e `extrair.ts`
+- [ ] Acessibilidade: navegação pelo teclado e leitor de tela na lista e no mapa
+
+Tem outra ideia? [Abra uma issue](../../issues/new/choose).
+
+## Como contribuir
+
+Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do Roadmap e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos e build).
+
+## Licença
+
+[MIT](LICENSE): pode usar, copiar, modificar e distribuir, inclusive em projetos comerciais, desde que mantenha o aviso de licença.
