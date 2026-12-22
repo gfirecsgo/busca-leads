@@ -1,15 +1,15 @@
 import type { Negocio, Situacao } from "./tipos";
 import { pluralDe } from "./nichos";
 
-export const MODELO_PADRAO = `Oi, tudo bem? Vi a {nome} no Google aqui {bairro}{avaliacao}.
+export const MODELO_PADRAO = `[Oi|Olá|Oi, como vai], tudo bem? [Vi|Encontrei|Achei] a {nome} no Google aqui {bairro}{avaliacao}.
 
 {gancho}
 
-Eu crio sites para {nicho}: uma página bonita, rápida no celular, que aparece no Google e leva o cliente direto pro WhatsApp de vocês.
+[Eu crio|Eu faço|Trabalho criando] sites para {nicho}: uma página [bonita, rápida no celular|bonita e rápida no celular|simples e bonita], que aparece no Google e leva o cliente direto pro WhatsApp de vocês.
 
-{previa} Sem compromisso.`;
+{previa} [Sem compromisso.|Sem compromisso nenhum.|É sem compromisso.]`;
 
-export const MODELO_RETORNO = `Oi, tudo bem? Passando só pra saber se você viu minha mensagem sobre o site da {nome}.
+export const MODELO_RETORNO = `[Oi|Olá], tudo bem? [Passando só pra saber|Só queria saber] se você viu minha mensagem sobre o site da {nome}.
 
 Se tiver interesse, te mando um modelo de como ficaria, sem compromisso.
 
@@ -30,6 +30,22 @@ const GANCHOS: Record<Situacao, string> = {
     "Dei uma olhada no site de vocês e acho que dá pra deixar ele mais moderno e trazendo mais contatos pelo WhatsApp.",
 };
 
+/** Um número fixo por texto: o mesmo negócio recebe sempre a mesma versão, e negócios diferentes recebem versões diferentes. */
+function semente(t: string) {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Troca cada [a|b|c] do modelo por uma das opções, para as mensagens não saírem todas iguais. */
+export function variar(modelo: string, chave: string) {
+  let i = 0;
+  return modelo.replace(/\[([^\[\]]*\|[^\[\]]*)\]/g, (_, opcoes: string) => {
+    const lista = opcoes.split("|");
+    return lista[semente(`${chave}:${i++}`) % lista.length];
+  });
+}
+
 /** linkPrevia: endereço público da prévia do site. Sem ele, a mensagem só oferece mandar um modelo. */
 export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO, linkPrevia?: string | null) {
   const previa = linkPrevia
@@ -39,7 +55,7 @@ export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO
     n.nota && n.avaliacoes >= 5
       ? `, com nota ${n.nota.toLocaleString("pt-BR")} em ${n.avaliacoes} avaliações (parabéns!)`
       : "";
-  return modelo
+  return variar(modelo, n.id)
     .replaceAll("{nome}", n.nome)
     .replaceAll("{bairro}", n.bairro ? `em ${n.bairro}` : "na região")
     .replaceAll("{avaliacao}", avaliacao)

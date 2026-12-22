@@ -13,6 +13,7 @@ import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
 import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
 import type { Local } from "@/lib/local";
+import { useEnvios } from "@/lib/envios";
 import { baixarPlanilha } from "@/lib/planilha";
 
 const ROTULO_TEL = { celular: "Celular", fixo: "Fixo", outro: "Outro", nenhum: "Sem telefone" };
@@ -51,6 +52,8 @@ export default function RadarNegocios() {
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
   const { historico, registrar, apagar } = useVarreduras();
   const naoContatar = useMemo(() => new Set(lista.filter((l) => l.status === "nao_contatar").map((l) => l.id)), [lista]);
+  const envios = useEnvios();
+  const [limiteAviso, setLimiteAviso] = useState(false);
   const qtdRetorno = useMemo(() => lista.filter((l) => precisaRetorno(l)).length, [lista]);
 
   async function buscar(e?: React.FormEvent, mesmoAssim = false) {
@@ -149,6 +152,8 @@ export default function RadarNegocios() {
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
     if (!numero || naoContatar.has(n.id)) return;
+    if (!envios.podeMandar()) return setLimiteAviso(true);
+    envios.registrar();
     window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
   }
@@ -156,6 +161,8 @@ export default function RadarNegocios() {
   function enviarRetorno(l: Lead) {
     const numero = melhorWhats(l);
     if (!numero) return;
+    if (!envios.podeMandar()) return setLimiteAviso(true);
+    envios.registrar();
     window.open(linkWhatsApp(numero, montarMensagem(l, l.nicho, MODELO_RETORNO)), "_blank");
     marcarRetorno(l.id);
   }
@@ -235,6 +242,15 @@ export default function RadarNegocios() {
         </button>
       </form>
       {erro && <p className="mt-3 text-center text-sm text-fosforo">{erro}</p>}
+      {limiteAviso && (
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-ambar/40 bg-ambar/[0.08] px-4 py-3 text-sm">
+          <p className="flex-1 text-texto/85">
+            Você já mandou {envios.qtd} mensagens hoje, que é o seu limite. Mandar muitas mensagens para quem não te conhece pode
+            fazer o WhatsApp bloquear o seu número. Continue amanhã, ou mude o limite em Editar mensagem.
+          </p>
+          <button onClick={() => setLimiteAviso(false)} className="rounded-full px-3 py-1.5 text-texto/70 hover:text-texto">Fechar</button>
+        </div>
+      )}
       {aviso && (
         <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-4 sm:flex-row sm:items-center">
           <p className="flex-1 text-sm text-texto/85">
@@ -342,6 +358,11 @@ export default function RadarNegocios() {
                 ✎ Editar a mensagem que vai para o WhatsApp
               </button>
             )}
+            {negocios.length > 0 && (
+              <p className={`mt-2 text-center text-xs ${envios.atingido ? "text-ambar" : "text-texto/45"}`}>
+                Hoje: {envios.qtd} de {envios.limite} mensagens
+              </p>
+            )}
             <p className="mt-6 text-center text-xs text-texto/45">Dados do Google Maps</p>
           </div>
           <div className="order-first h-64 overflow-hidden rounded-[22px] border border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:order-none lg:sticky lg:top-4 lg:h-[440px]">
@@ -374,7 +395,10 @@ export default function RadarNegocios() {
           modelo={modelo}
           previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t, previaDe(negocios[0], buscado.nicho)) : null}
           remetente={remetente}
-          onSalvar={(m, r) => {
+          limite={envios.limite}
+          onSalvar={(m, r, lim) => {
+            envios.setLimite(lim);
+            setLimiteAviso(false);
             setModelo(m);
             localStorage.setItem(CHAVE_MODELO, m);
             setRemetente(r);
@@ -692,20 +716,22 @@ function Varridos({
 const DIAS_TEXTO = `${DIAS_PARA_RETORNO} dias`;
 
 function EditorModelo({
-  modelo, previa, remetente, onSalvar, onFechar,
+  modelo, previa, remetente, limite, onSalvar, onFechar,
 }: {
-  modelo: string; previa: ((t: string) => string) | null; remetente: Remetente;
-  onSalvar: (m: string, r: Remetente) => void; onFechar: () => void;
+  modelo: string; previa: ((t: string) => string) | null; remetente: Remetente; limite: number;
+  onSalvar: (m: string, r: Remetente, limite: number) => void; onFechar: () => void;
 }) {
   const [texto, setTexto] = useState(modelo);
   const [quem, setQuem] = useState(remetente);
+  const [lim, setLim] = useState(String(limite));
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-fundo/80 backdrop-blur-sm p-4" onClick={onFechar}>
       <div className="w-full max-w-2xl rounded-2xl border border-linha bg-painel p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-medium">Sua mensagem</h2>
         <p className="mt-1 text-sm text-texto/60">
           Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.)
-          e {"{previa}"} (o link da prévia de site, quando ela está publicada).
+          e {"{previa}"} (o link da prévia de site, quando ela está publicada). Para as mensagens não saírem todas iguais,
+          escreva opções entre colchetes, como [Oi|Olá]: cada negócio recebe uma delas.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-texto/70">
@@ -727,6 +753,15 @@ function EditorModelo({
               className="mt-1 w-full rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
             />
           </label>
+          <label className="block text-sm text-texto/70 sm:col-span-2">
+            Limite de mensagens por dia (o padrão é 20; poucas por dia protegem o seu número)
+            <input
+              value={lim}
+              onChange={(e) => setLim(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              className="mt-1 w-28 rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
+            />
+          </label>
         </div>
         <textarea
           value={texto}
@@ -744,7 +779,7 @@ function EditorModelo({
           <button onClick={() => setTexto(MODELO_PADRAO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
           <div className="flex gap-2">
             <button onClick={onFechar} className="rounded-full px-4 py-2 text-sm text-texto/70">Cancelar</button>
-            <button onClick={() => onSalvar(texto, quem)} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
+            <button onClick={() => onSalvar(texto, quem, Number(lim))} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
           </div>
         </div>
       </div>
