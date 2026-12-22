@@ -34,6 +34,7 @@ O Busca Leads é aberto e feito pela comunidade. Toda ajuda conta: corrigir um e
 - Textos da interface em **português do Brasil**, simples e diretos.
 - Nunca coloque chaves, senhas ou tokens no código. Use o `.env.local`, que não vai para o GitHub.
 - Respeite os dados dos negócios: use só informação pública e não guarde mais do que o app precisa.
+- Ao contribuir, você concorda que seu código fica sob a [licença MIT](LICENSE) do projeto.
 - Seja gentil nas issues e nas revisões. Todo mundo aqui está aprendendo.
 
 ## Onde fica cada coisa

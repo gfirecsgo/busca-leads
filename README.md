@@ -78,3 +78,7 @@ Tem outra ideia? [Abra uma issue](../../issues/new/choose).
 ## Como contribuir
 
 Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do Roadmap e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos e build).
+
+## Licença
+
+[MIT](LICENSE): pode usar, copiar, modificar e distribuir, inclusive em projetos comerciais, desde que mantenha o aviso de licença.
