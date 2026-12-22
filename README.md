@@ -42,16 +42,22 @@ Abra http://localhost:3000.
 
 Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota.
 
+## Prévia de site para o cliente
+
+O botão **Prévia** monta uma página simples com o nome, o nicho e o bairro do negócio, a nota do Google e o botão de WhatsApp dele. No topo, ela avisa que é uma proposta, não o site oficial, e tem um botão para o cliente falar com você. Nada fica guardado em servidor: tudo vai dentro do próprio link (`/p/...`). A página não aparece em buscadores e não inventa preços, avaliações ou serviços.
+
+Para o cliente abrir no celular, publique o app (veja abaixo) com `SO_PREVIA=1`: assim o endereço público só mostra as prévias, e a busca com a sua chave continua só no seu computador. Depois coloque esse endereço em `NEXT_PUBLIC_PREVIA_URL` no `.env.local`, e a mensagem do WhatsApp já leva o link.
+
 ## Publicar na Vercel
 
-Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as duas variáveis acima em **Settings > Environment Variables**.
+Importe o repositório em [vercel.com/new](https://vercel.com/new). Para publicar só as prévias, adicione `SO_PREVIA=1` em **Settings > Environment Variables** e não coloque a chave do Google. Para publicar o app inteiro, adicione as chaves, mas antes proteja as rotas da API (veja o Roadmap).
 
 ## Como funciona
 
 - `src/app/api/buscar` acha o centro do bairro pelo OpenStreetMap (grátis, sem gastar cota do Google), chama a busca de texto da Places API (New) limitada a um quadrado em volta do raio, tira o que ficou fora do círculo e classifica cada negócio.
 - `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
-- "Minha lista" fica salva no navegador (localStorage).
+- "Minha lista" fica salva no navegador (localStorage). Quem recebeu mensagem e não respondeu em 3 dias aparece em "Retornar", com uma segunda mensagem pronta (`src/lib/retorno.ts`), no máximo 2 vezes.
 - "Bairros varridos" guarda cada busca com o seu círculo (`src/lib/varreduras.ts`). Antes de gastar uma busca do Google, `src/app/api/local` acha o centro de graça e o app avisa se a área já foi varrida para o mesmo nicho. Só o círculo, o nicho e as contagens ficam guardados, porque os termos do Google não deixam guardar os dados dos lugares.
 
 Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
@@ -71,12 +77,14 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 **Novidades**
 - [ ] "Minha lista" na nuvem (Supabase) com login, para usar no celular e no computador
 - [ ] Mais de 20 resultados por busca, com a próxima página do Google
+- [x] Prévia de site para mandar ao cliente
 - [ ] 🌱 Exportar a lista para planilha (CSV)
 - [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
 - [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
 - [ ] Avisar quando um negócio já foi contatado em outra busca
 - [x] Mapa dos bairros já varridos, com aviso antes de repetir uma busca
-- [ ] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
+- [x] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
+- [x] Lembrete de retorno para quem não respondeu, com segunda mensagem pronta
 
 **Qualidade**
 - [x] Testes automáticos para `classificar.ts`, `extrair.ts` e `mensagem.ts` (`npm test`)
