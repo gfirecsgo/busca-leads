@@ -23,7 +23,7 @@ O Busca Leads é aberto e feito pela comunidade. Toda ajuda conta: corrigir um e
 
    ```bash
    npm run lint
-   npx tsc --noEmit
+   npm run typecheck
    npm run build
    ```
 
