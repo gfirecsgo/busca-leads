@@ -7,7 +7,7 @@ export const MODELO_PADRAO = `Oi, tudo bem? Vi a {nome} no Google aqui {bairro}{
 
 Eu crio sites para {nicho}: uma página bonita, rápida no celular, que aparece no Google e leva o cliente direto pro WhatsApp de vocês.
 
-Posso te mandar um modelo de como ficaria o site da {nome}? Sem compromisso.`;
+{previa} Sem compromisso.`;
 
 export const MODELO_RETORNO = `Oi, tudo bem? Passando só pra saber se você viu minha mensagem sobre o site da {nome}.
 
@@ -30,7 +30,11 @@ const GANCHOS: Record<Situacao, string> = {
     "Dei uma olhada no site de vocês e acho que dá pra deixar ele mais moderno e trazendo mais contatos pelo WhatsApp.",
 };
 
-export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO) {
+/** linkPrevia: endereço público da prévia do site. Sem ele, a mensagem só oferece mandar um modelo. */
+export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO, linkPrevia?: string | null) {
+  const previa = linkPrevia
+    ? `Fiz um rascunho rápido de como ficaria o site da ${n.nome}: ${linkPrevia}`
+    : `Posso te mandar um modelo de como ficaria o site da ${n.nome}?`;
   const avaliacao =
     n.nota && n.avaliacoes >= 5
       ? `, com nota ${n.nota.toLocaleString("pt-BR")} em ${n.avaliacoes} avaliações (parabéns!)`
@@ -41,6 +45,7 @@ export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO
     .replaceAll("{avaliacao}", avaliacao)
     .replaceAll("{gancho}", GANCHOS[n.situacao])
     .replaceAll("{nicho}", pluralDe(nicho))
+    .replaceAll("{previa}", previa)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

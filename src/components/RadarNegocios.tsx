@@ -5,6 +5,7 @@ import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
 import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
 import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
+import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
 import { useMinhaLista } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
@@ -21,6 +22,9 @@ const STATUS: { v: StatusLead; r: string }[] = [
   { v: "nao_contatar", r: "Não quer contato" },
 ];
 const CHAVE_MODELO = "radar-negocios:modelo";
+const CHAVE_REMETENTE = "radar-negocios:remetente";
+/** Endereço público onde a prévia abre no celular do cliente. Sem ele, a prévia só abre aqui. */
+const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
 const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
 
 export default function RadarNegocios() {
@@ -100,10 +104,25 @@ export default function RadarNegocios() {
   const visiveis = filtro === "sem" ? negocios.filter((n) => semSiteProprio(n.situacao)) : negocios;
   const qtdSem = negocios.filter((n) => semSiteProprio(n.situacao)).length;
 
+  const [remetente, setRemetente] = useState<Remetente>(() => {
+    try {
+      return JSON.parse((typeof window !== "undefined" && localStorage.getItem(CHAVE_REMETENTE)) || "") as Remetente;
+    } catch {
+      return { nome: "", whatsapp: "" };
+    }
+  });
+
+  const previaDe = (n: Negocio, nichoDoLead: string, base = PREVIA_PUBLICA) =>
+    base ? linkPrevia(base, montarDadosPrevia(n, nichoDoLead, remetente)) : null;
+
+  function abrirPrevia(n: Negocio, nichoDoLead: string) {
+    window.open(previaDe(n, nichoDoLead, PREVIA_PUBLICA ?? window.location.origin)!, "_blank");
+  }
+
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
     if (!numero || naoContatar.has(n.id)) return;
-    window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo)), "_blank");
+    window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
   }
 
@@ -253,6 +272,7 @@ export default function RadarNegocios() {
                     onSelecionar={() => setSelecionado(n.id)}
                     onSalvar={() => buscado && salvar([n], buscado.nicho, buscado.regiao)}
                     onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
+                    onPrevia={() => buscado && abrirPrevia(n, buscado.nicho)}
                   />
                 ))}
               </ul>
@@ -291,10 +311,13 @@ export default function RadarNegocios() {
       {editandoModelo && (
         <EditorModelo
           modelo={modelo}
-          previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t) : null}
-          onSalvar={(m) => {
+          previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t, previaDe(negocios[0], buscado.nicho)) : null}
+          remetente={remetente}
+          onSalvar={(m, r) => {
             setModelo(m);
             localStorage.setItem(CHAVE_MODELO, m);
+            setRemetente(r);
+            localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(r));
             setEditandoModelo(false);
           }}
           onFechar={() => setEditandoModelo(false)}
@@ -305,10 +328,10 @@ export default function RadarNegocios() {
 }
 
 function Linha({
-  n, indice, ativo, salvo, bloqueado, onSelecionar, onSalvar, onMensagem,
+  n, indice, ativo, salvo, bloqueado, onSelecionar, onSalvar, onMensagem, onPrevia,
 }: {
   n: Negocio; indice: number; ativo: boolean; salvo: boolean; bloqueado: boolean;
-  onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void;
+  onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
   const quente = semSiteProprio(n.situacao);
   return (
@@ -346,6 +369,9 @@ function Linha({
             ↗
           </a>
         )}
+        <button onClick={onPrevia} title="Ver a prévia de site para este negócio" className={`${botaoRedondo} w-auto px-3 text-[13px]`}>
+          Prévia
+        </button>
         <button onClick={onSalvar} title={salvo ? "Já está na sua lista" : "Salvar na lista"} className={botaoRedondo} disabled={salvo}>
           {salvo ? "✓" : "+"}
         </button>
@@ -450,16 +476,42 @@ function MinhaLista({
 const DIAS_TEXTO = `${DIAS_PARA_RETORNO} dias`;
 
 function EditorModelo({
-  modelo, previa, onSalvar, onFechar,
-}: { modelo: string; previa: ((t: string) => string) | null; onSalvar: (m: string) => void; onFechar: () => void }) {
+  modelo, previa, remetente, onSalvar, onFechar,
+}: {
+  modelo: string; previa: ((t: string) => string) | null; remetente: Remetente;
+  onSalvar: (m: string, r: Remetente) => void; onFechar: () => void;
+}) {
   const [texto, setTexto] = useState(modelo);
+  const [quem, setQuem] = useState(remetente);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-fundo/80 backdrop-blur-sm p-4" onClick={onFechar}>
       <div className="w-full max-w-2xl rounded-2xl border border-linha bg-painel p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-medium">Sua mensagem</h2>
         <p className="mt-1 text-sm text-texto/60">
-          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"} e {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.).
+          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.)
+          e {"{previa}"} (o link da prévia de site, quando ela está publicada).
         </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-texto/70">
+            Seu nome na prévia
+            <input
+              value={quem.nome}
+              onChange={(e) => setQuem({ ...quem, nome: e.target.value })}
+              placeholder="Ex.: Henrique Sites"
+              className="mt-1 w-full rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
+            />
+          </label>
+          <label className="block text-sm text-texto/70">
+            Seu WhatsApp (o cliente fala com você pela prévia)
+            <input
+              value={quem.whatsapp}
+              onChange={(e) => setQuem({ ...quem, whatsapp: e.target.value })}
+              placeholder="(27) 99999-9999"
+              inputMode="tel"
+              className="mt-1 w-full rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
+            />
+          </label>
+        </div>
         <textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
@@ -476,7 +528,7 @@ function EditorModelo({
           <button onClick={() => setTexto(MODELO_PADRAO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
           <div className="flex gap-2">
             <button onClick={onFechar} className="rounded-full px-4 py-2 text-sm text-texto/70">Cancelar</button>
-            <button onClick={() => onSalvar(texto)} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
+            <button onClick={() => onSalvar(texto, quem)} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
           </div>
         </div>
       </div>
