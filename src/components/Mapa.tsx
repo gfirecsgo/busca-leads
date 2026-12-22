@@ -2,7 +2,7 @@
 import { APIProvider, AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
 import { useEffect } from "react";
 import type { Negocio } from "@/lib/tipos";
-import { semSiteProprio } from "@/lib/classificar";
+import { corDe, type Cor } from "@/lib/qualidade";
 import type { Local } from "@/lib/local";
 import { rotuloRaio } from "@/lib/geo";
 
@@ -17,20 +17,25 @@ type Props = {
 
 const chave = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY;
 
-/** Cada negócio é um sinal na tela: quem não tem site próprio brilha. */
+const PINO: Record<Cor, string> = {
+  verde: "bg-fosforo text-fundo shadow-[0_0_14px_#39ff88aa]",
+  laranja: "bg-laranja text-fundo shadow-[0_0_10px_#ff964088]",
+  vermelho: "bg-painel-claro text-vermelho ring-1 ring-vermelho/60",
+  cinza: "bg-painel-claro text-texto/80 ring-1 ring-linha",
+};
+
+/** Cada negócio é um sinal na tela: verde não tem site, laranja tem site fraco, vermelho tem site bom. */
 function Pino({ n, i, ativo }: { n: Negocio; i: number; ativo: boolean }) {
-  const quente = semSiteProprio(n.situacao);
+  const cor = corDe(n);
   return (
     <span className="relative grid place-items-center">
-      {quente && ativo && (
+      {cor === "verde" && ativo && (
         <span className="absolute size-7 rounded-full bg-fosforo/40 motion-safe:animate-ping" aria-hidden />
       )}
       <span
-        className={`relative grid size-7 place-items-center rounded-full font-display text-[12px] font-semibold transition-transform ${
-          quente
-            ? "bg-fosforo text-fundo shadow-[0_0_14px_#39ff88aa]"
-            : "bg-painel-claro text-texto/80 ring-1 ring-linha"
-        } ${ativo ? "scale-125 ring-2 ring-texto" : ""}`}
+        className={`relative grid size-7 place-items-center rounded-full font-display text-[12px] font-semibold transition-transform ${PINO[cor]} ${
+          ativo ? "scale-125 ring-2 ring-texto" : ""
+        }`}
       >
         {i + 1}
       </span>

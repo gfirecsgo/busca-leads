@@ -5,6 +5,7 @@ import Desempenho from "./Desempenho";
 import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
+import { ORDEM_COR, ROTULO_COR, corDe, motivoDaCor, type Cor } from "@/lib/qualidade";
 import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
 import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
 import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
@@ -47,7 +48,8 @@ export default function RadarNegocios() {
   const [demo, setDemo] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<"sem" | "todos">("todos");
+  const [filtro, setFiltro] = useState<"verde" | "laranja" | "todos">("todos");
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [aba, setAba] = useState<"resultados" | "lista" | "varridos" | "desempenho">("resultados");
   const [aviso, setAviso] = useState<Varredura | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -89,16 +91,16 @@ export default function RadarNegocios() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro ?? "Não deu certo. Tente de novo.");
-      // quem não tem site próprio vem primeiro, depois por avaliações
+      // verde (sem site) primeiro, depois laranja (site fraco), por fim quem tem site; dentro de cada cor, mais avaliações
       const ordenados = (j.negocios as Negocio[]).sort(
-        (a, b) =>
-          Number(semSiteProprio(b.situacao)) - Number(semSiteProprio(a.situacao)) || b.avaliacoes - a.avaliacoes,
+        (a, b) => ORDEM_COR[corDe(a)] - ORDEM_COR[corDe(b)] || b.avaliacoes - a.avaliacoes,
       );
       const comStatus = ordenados.map((n) => ({
         ...n,
         contatos: n.contatos ?? { emails: [], whatsapps: [], status: n.site ? "pendente" : "sem_site" },
       })) as Negocio[];
       setNegocios(comStatus);
+      setMarcados(new Set());
       setDemo(j.demo);
       if (!j.demo) void lerSites(comStatus);
       setBuscado({ nicho, regiao: regiao.trim(), centro: j.centro, raioKm: j.raioKm });
@@ -138,8 +140,23 @@ export default function RadarNegocios() {
     }
   }
 
-  const visiveis = filtro === "sem" ? negocios.filter((n) => semSiteProprio(n.situacao)) : negocios;
-  const qtdSem = negocios.filter((n) => semSiteProprio(n.situacao)).length;
+  const visiveis = filtro === "todos" ? negocios : negocios.filter((n) => corDe(n) === filtro);
+  const qtdCor = (c: Cor) => negocios.filter((n) => corDe(n) === c).length;
+  const livres = (lista: Negocio[]) => lista.filter((n) => !naLista.has(n.id)).map((n) => n.id);
+  const marcadosValidos = negocios.filter((n) => marcados.has(n.id) && !naLista.has(n.id));
+  function marcar(id: string) {
+    setMarcados((m) => {
+      const novo = new Set(m);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
+  function salvarMarcados() {
+    if (!buscado || !marcadosValidos.length) return;
+    salvar(marcadosValidos, buscado.nicho, buscado.regiao);
+    setMarcados(new Set());
+  }
 
   const [remetente, setRemetente] = useState<Remetente>(() => {
     try {
@@ -318,21 +335,47 @@ export default function RadarNegocios() {
               </p>
               {negocios.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1 text-sm">
-                  <Aba ativa={filtro === "sem"} onClick={() => setFiltro("sem")}>
-                    Sem site próprio <span className="text-texto/45">{qtdSem}</span>
+                  <Aba ativa={filtro === "verde"} onClick={() => setFiltro("verde")}>
+                    <Bolinha cor="verde" /> Sem site <span className="text-texto/45">{qtdCor("verde")}</span>
+                  </Aba>
+                  <Aba ativa={filtro === "laranja"} onClick={() => setFiltro("laranja")}>
+                    <Bolinha cor="laranja" /> Site fraco <span className="text-texto/45">{qtdCor("laranja")}</span>
                   </Aba>
                   <Aba ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>
                     Todos <span className="text-texto/45">{negocios.length}</span>
                   </Aba>
-                  <button
-                    onClick={() => buscado && salvar(negocios.filter((n) => semSiteProprio(n.situacao)), buscado.nicho, buscado.regiao)}
-                    className="ml-1 whitespace-nowrap rounded-full px-3 py-1.5 text-texto/70 hover:text-texto"
-                  >
-                    + Salvar os sem site
-                  </button>
                 </div>
               )}
             </div>
+            {negocios.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-linha bg-painel/60 px-4 py-2.5 text-sm">
+                <span className="text-texto/60">Marcar:</span>
+                <button onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde"))))} className="text-texto/80 hover:text-fosforo">
+                  os sem site
+                </button>
+                <button
+                  onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde" || corDe(n) === "laranja"))))}
+                  className="text-texto/80 hover:text-fosforo"
+                >
+                  sem site e site fraco
+                </button>
+                <button onClick={() => setMarcados(new Set(livres(visiveis)))} className="text-texto/80 hover:text-fosforo">
+                  todos da tela
+                </button>
+                {marcadosValidos.length > 0 && (
+                  <button onClick={() => setMarcados(new Set())} className="text-texto/50 hover:text-texto">
+                    desmarcar
+                  </button>
+                )}
+                <button
+                  onClick={salvarMarcados}
+                  disabled={!marcadosValidos.length}
+                  className="ml-auto rounded-full bg-fosforo px-4 py-1.5 font-semibold text-fundo transition hover:brightness-110 disabled:bg-painel-claro disabled:text-texto/40"
+                >
+                  Salvar marcados na lista{marcadosValidos.length ? ` (${marcadosValidos.length})` : ""}
+                </button>
+              </div>
+            )}
             {demo && (
               <p className="mt-3 rounded-xl border border-ambar/30 bg-ambar/10 px-4 py-2 text-sm text-ambar">
                 Modo demonstração: estes negócios são exemplos. Com a chave do Google, a busca fica real.
@@ -348,9 +391,10 @@ export default function RadarNegocios() {
                     indice={negocios.indexOf(n)}
                     ativo={selecionado === n.id}
                     salvo={naLista.has(n.id)}
+                    marcado={marcados.has(n.id)}
                     bloqueado={naoContatar.has(n.id)}
                     onSelecionar={() => setSelecionado(n.id)}
-                    onSalvar={() => buscado && salvar([n], buscado.nicho, buscado.regiao)}
+                    onMarcar={() => marcar(n.id)}
                     onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
                     onPrevia={() => buscado && abrirPrevia(n, buscado.nicho)}
                   />
@@ -372,7 +416,7 @@ export default function RadarNegocios() {
             )}
             <p className="mt-6 text-center text-xs text-texto/45">Dados do Google Maps</p>
           </div>
-          <div className="order-first h-64 overflow-hidden rounded-[22px] border border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:order-none lg:sticky lg:top-4 lg:h-[440px]">
+          <div className="relative order-first h-64 overflow-hidden rounded-[22px] border border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:order-none lg:sticky lg:top-4 lg:h-[440px]">
             <Mapa
               negocios={negocios}
               selecionado={selecionado}
@@ -381,6 +425,13 @@ export default function RadarNegocios() {
               centro={buscado?.centro ?? null}
               raioKm={buscado?.raioKm ?? raioKm}
             />
+            {negocios.length > 0 && (
+              <p className="pointer-events-none absolute left-2 top-2 flex gap-3 rounded-full bg-fundo/85 px-3 py-1.5 text-[11px] text-texto/80 backdrop-blur">
+                <span><Bolinha cor="verde" />Sem site</span>
+                <span><Bolinha cor="laranja" />Site fraco</span>
+                <span><Bolinha cor="vermelho" />Site bom</span>
+              </p>
+            )}
           </div>
         </section>
       ) : aba === "lista" ? (
@@ -419,31 +470,58 @@ export default function RadarNegocios() {
   );
 }
 
+const ESTILO_COR: Record<Cor, string> = {
+  verde: "bg-fosforo/12 text-fosforo ring-1 ring-fosforo/35",
+  laranja: "bg-laranja/12 text-laranja ring-1 ring-laranja/35",
+  vermelho: "bg-vermelho/10 text-vermelho/85 ring-1 ring-vermelho/25",
+  cinza: "bg-painel-claro text-texto/70",
+};
+const FUNDO_COR: Record<Cor, string> = { verde: "bg-fosforo", laranja: "bg-laranja", vermelho: "bg-vermelho/70", cinza: "bg-texto/30" };
+
+function Bolinha({ cor }: { cor: Cor }) {
+  return <span className={`mr-1 inline-block size-2 rounded-full align-middle ${FUNDO_COR[cor]}`} aria-hidden />;
+}
+
 function Linha({
-  n, indice, ativo, salvo, bloqueado, onSelecionar, onSalvar, onMensagem, onPrevia,
+  n, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onMarcar, onMensagem, onPrevia,
 }: {
-  n: Negocio; indice: number; ativo: boolean; salvo: boolean; bloqueado: boolean;
-  onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void; onPrevia: () => void;
+  n: Negocio; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
+  onSelecionar: () => void; onMarcar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
-  const quente = semSiteProprio(n.situacao);
+  const cor = corDe(n);
+  const motivo = motivoDaCor(n);
+  const rotulo = cor === "verde" ? ROTULO_SITUACAO[n.situacao] : ROTULO_COR[cor];
   return (
     <li
       onClick={onSelecionar}
-      className={`flex flex-col gap-3 px-4 py-4 transition sm:flex-row sm:items-center ${ativo ? "bg-fosforo/[0.06]" : "hover:bg-painel-claro"}`}
+      className={`flex flex-col gap-3 border-l-2 px-4 py-4 transition sm:flex-row sm:items-center ${
+        cor === "verde" ? "border-l-fosforo/70" : cor === "laranja" ? "border-l-laranja/70" : cor === "vermelho" ? "border-l-vermelho/40" : "border-l-transparent"
+      } ${ativo ? "bg-fosforo/[0.06]" : marcado ? "bg-fosforo/[0.03]" : "hover:bg-painel-claro"}`}
     >
-      <span className="hidden size-7 shrink-0 place-items-center rounded-full border border-linha text-xs text-texto/70 sm:grid">
-        {indice + 1}
-      </span>
+      <div className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+        {salvo ? (
+          <span title="Já está na sua lista" className="grid size-5 place-items-center rounded-md bg-fosforo/20 text-[12px] text-fosforo">✓</span>
+        ) : (
+          <input
+            type="checkbox"
+            checked={marcado}
+            onChange={onMarcar}
+            aria-label={`Marcar ${n.nome} para salvar`}
+            className="size-5 cursor-pointer accent-[#39ff88]"
+          />
+        )}
+        <span className="hidden size-7 shrink-0 place-items-center rounded-full border border-linha text-xs text-texto/70 sm:grid">
+          {indice + 1}
+        </span>
+      </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{n.nome}</p>
+        <p className="truncate font-medium">
+          {n.nome}
+          {salvo && <span className="ml-2 text-[12px] font-normal text-fosforo/80">na sua lista</span>}
+        </p>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-texto/60">
-          <span
-            className={`rounded-md px-1.5 py-0.5 text-[12px] font-medium ${
-              quente ? "bg-fosforo/12 text-fosforo ring-1 ring-fosforo/30" : "bg-painel-claro text-texto/70"
-            }`}
-          >
-            {ROTULO_SITUACAO[n.situacao]}
-          </span>
+          <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-medium ${ESTILO_COR[cor]}`}>{rotulo}</span>
+          {motivo && <span className={cor === "laranja" ? "text-laranja/90" : ""}>{motivo}</span>}
           <span className={n.tipoTelefone === "celular" ? "text-fosforo/80" : ""}>{ROTULO_TEL[n.tipoTelefone]}</span>
           {n.bairro && <span>{n.bairro}</span>}
           {n.nota && <span>★ {n.nota.toLocaleString("pt-BR")} ({n.avaliacoes})</span>}
@@ -457,15 +535,12 @@ function Linha({
           </a>
         )}
         {n.site && (
-          <a href={n.site} target="_blank" rel="noreferrer" title="Abrir o link que está no Google" className={botaoRedondo}>
+          <a href={n.site} target="_blank" rel="noreferrer" title="Abrir o site" className={botaoRedondo}>
             ↗
           </a>
         )}
         <button onClick={onPrevia} title="Ver a prévia de site para este negócio" className={`${botaoRedondo} w-auto px-3 text-[13px]`}>
           Prévia
-        </button>
-        <button onClick={onSalvar} title={salvo ? "Já está na sua lista" : "Salvar na lista"} className={botaoRedondo} disabled={salvo}>
-          {salvo ? "✓" : "+"}
         </button>
         <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
       </div>

@@ -15,6 +15,9 @@
   /* fósforo: só no que importa (alvos, botão principal, feixe) */
   --color-fosforo: #39ff88;
   --color-ambar: #ffc04d;
+  /* cores da situação do site: laranja = site fraco, vermelho = site bom (não é alvo, fica discreto) */
+  --color-laranja: #ff9640;
+  --color-vermelho: #ff6464;
 }
 
 html {

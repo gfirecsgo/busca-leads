@@ -1,6 +1,7 @@
 import type { Contatos } from "@/lib/tipos";
 import { baixar, urlSegura } from "@/lib/baixar";
 import { extrairContatos, linkContato } from "@/lib/extrair";
+import { avaliarSite } from "@/lib/qualidade";
 
 function juntar(a: Omit<Contatos, "status">, b: Omit<Contatos, "status">) {
   return {
@@ -24,13 +25,14 @@ async function enriquecer(site: string): Promise<Contatos> {
   try {
     const p = await baixar(u.toString());
     if (!p) return { emails: [], whatsapps: [], status: "falhou" };
+    const qualidade = avaliarSite(p.html, p.final);
     let c = extrairContatos(p.html);
     const contato = linkContato(p.html, p.final);
     if (contato && (!c.emails.length || !c.whatsapps.length)) {
       const p2 = await baixar(contato).catch(() => null);
       if (p2) c = juntar(c, extrairContatos(p2.html));
     }
-    return { ...c, status: "ok" };
+    return { ...c, ...qualidade, status: "ok" };
   } catch {
     return { emails: [], whatsapps: [], status: "falhou" };
   }

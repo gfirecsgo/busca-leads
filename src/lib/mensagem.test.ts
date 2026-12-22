@@ -84,3 +84,13 @@ describe("variar", () => {
     expect(variar("veja [isto]", "x")).toBe("veja [isto]");
   });
 });
+
+describe("site fraco", () => {
+  it("usa o motivo no gancho, com educação", () => {
+    const m = montarMensagem(
+      { ...base, situacao: "tem_site", site: "https://x", contatos: { emails: [], whatsapps: [], status: "ok", fraco: ["antigo", "sem_celular"] } },
+      "Clínica veterinária",
+    );
+    expect(m).toContain("não se ajusta bem ao celular");
+  });
+});

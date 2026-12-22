@@ -8,6 +8,9 @@ export type Situacao =
 
 export type TipoTelefone = "celular" | "fixo" | "outro" | "nenhum";
 
+/** Sinais de site fraco que o app vê ao abrir a página. */
+export type MotivoFraco = "sem_celular" | "sem_https" | "antigo";
+
 export type Contatos = {
   emails: string[];
   whatsapps: string[]; // só dígitos, com 55
@@ -17,6 +20,10 @@ export type Contatos = {
   linkedin?: string;
   youtube?: string;
   status: "pendente" | "ok" | "falhou" | "sem_site";
+  /** só quando o site abriu: o que ele tem de fraco (vazio = parece bom) */
+  fraco?: MotivoFraco[];
+  /** o ano mais novo do "©" no rodapé, quando aparece */
+  anoSite?: number;
 };
 
 export type Negocio = {
