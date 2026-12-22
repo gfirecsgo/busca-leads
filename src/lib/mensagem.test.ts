@@ -22,7 +22,7 @@ const base: Negocio = {
 describe("montarMensagem", () => {
   it("usa o nome, o bairro, a nota e o nicho", () => {
     const m = montarMensagem(base, "Clínica veterinária");
-    expect(m).toContain("Vi a Clínica Patas no Google aqui em Jardim da Penha");
+    expect(m).toMatch(/(Vi|Encontrei|Achei) a Clínica Patas no Google aqui em Jardim da Penha/);
     expect(m).toContain("nota 4,8 em 64 avaliações");
     expect(m).toContain("clínicas veterinárias");
     expect(m).toContain("ainda não têm um site");
@@ -65,5 +65,22 @@ describe("prévia na mensagem", () => {
   });
   it("sem link, só oferece mandar um modelo", () => {
     expect(montarMensagem(base, "Clínica veterinária")).toContain("Posso te mandar um modelo de como ficaria o site da Clínica Patas?");
+  });
+});
+
+describe("variar", () => {
+  it("troca cada [a|b] por uma opção, sempre a mesma para o mesmo negócio", async () => {
+    const { variar } = await import("./mensagem");
+    const t = "[Oi|Olá], tudo [bem|certo]? {nome}";
+    const a = variar(t, "x");
+    expect(a).toMatch(/^(Oi|Olá), tudo (bem|certo)\? \{nome\}$/);
+    expect(variar(t, "x")).toBe(a);
+    const versoes = new Set(Array.from({ length: 30 }, (_, i) => variar(t, `id${i}`)));
+    expect(versoes.size).toBeGreaterThan(1);
+  });
+
+  it("mantém colchetes sem barra", async () => {
+    const { variar } = await import("./mensagem");
+    expect(variar("veja [isto]", "x")).toBe("veja [isto]");
   });
 });
