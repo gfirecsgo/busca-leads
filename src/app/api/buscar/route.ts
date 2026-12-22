@@ -1,6 +1,8 @@
 import type { Negocio } from "@/lib/tipos";
 import { classificarSite, classificarTelefone } from "@/lib/classificar";
 import { negociosDemo } from "@/lib/demo";
+import { distanciaKm, quadradoEmVolta, raioValido } from "@/lib/geo";
+import { acharLocal, type Local } from "@/lib/local";
 
 const CAMPOS = [
   "places.id",
@@ -41,14 +43,41 @@ function bairroDe(c: Componente[] = []) {
 }
 
 export async function POST(req: Request) {
-  const { nicho, regiao } = (await req.json()) as { nicho?: string; regiao?: string };
+  const corpo = (await req.json()) as { nicho?: string; regiao?: string; raioKm?: number };
+  const { nicho, regiao } = corpo;
+  const raioKm = raioValido(corpo.raioKm);
   if (!nicho?.trim() || !regiao?.trim()) {
-    return Response.json({ erro: "Escolha um nicho e digite o bairro ou a cidade." }, { status: 400 });
+    return Response.json({ erro: "Escolha um nicho e digite o bairro e a cidade." }, { status: 400 });
   }
 
   const chave = process.env.GOOGLE_MAPS_API_KEY;
   if (!chave) {
-    return Response.json({ demo: true, negocios: negociosDemo() });
+    const negocios = negociosDemo();
+    const centro: Local = {
+      lat: negocios.reduce((t, n) => t + n.lat, 0) / negocios.length,
+      lng: negocios.reduce((t, n) => t + n.lng, 0) / negocios.length,
+      nome: regiao.trim(),
+    };
+    return Response.json({ demo: true, negocios, centro, raioKm });
+  }
+
+  // O centro do bairro vem do OpenStreetMap, que é grátis. Se não achar o lugar,
+  // para aqui, antes de gastar uma busca do Google.
+  let centro: Local | null;
+  try {
+    centro = await acharLocal(regiao);
+  } catch (e) {
+    console.error("Nominatim", e);
+    return Response.json(
+      { erro: "Não consegui achar o bairro agora. Tente de novo em alguns segundos." },
+      { status: 502 },
+    );
+  }
+  if (!centro) {
+    return Response.json(
+      { erro: "Não achei esse bairro. Escreva o bairro e a cidade, por exemplo: Canaã, Viana." },
+      { status: 404 },
+    );
   }
 
   const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -59,7 +88,9 @@ export async function POST(req: Request) {
       "X-Goog-FieldMask": CAMPOS,
     },
     body: JSON.stringify({
-      textQuery: `${nicho.trim()} em ${regiao.trim()}`,
+      textQuery: nicho.trim(),
+      // o Google só aceita um retângulo como limite; o círculo exato é aplicado abaixo
+      locationRestriction: { rectangle: quadradoEmVolta(centro, raioKm) },
       languageCode: "pt-BR",
       regionCode: "BR",
       pageSize: 20,
@@ -78,6 +109,7 @@ export async function POST(req: Request) {
   const { places = [] } = (await r.json()) as { places?: Lugar[] };
   const negocios: Negocio[] = places
     .filter((p) => p.businessStatus !== "CLOSED_PERMANENTLY" && p.location)
+    .filter((p) => distanciaKm(centro, { lat: p.location!.latitude, lng: p.location!.longitude }) <= raioKm)
     .map((p) => {
       const tel = p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? null;
       const t = classificarTelefone(tel);
@@ -99,5 +131,5 @@ export async function POST(req: Request) {
       };
     });
 
-  return Response.json({ demo: false, negocios });
+  return Response.json({ demo: false, negocios, centro, raioKm });
 }

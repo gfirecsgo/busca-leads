@@ -7,6 +7,8 @@ import { MODELO_PADRAO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
 import { useMinhaLista } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
+import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
+import type { Local } from "@/lib/local";
 
 const ROTULO_TEL = { celular: "Celular", fixo: "Fixo", outro: "Outro", nenhum: "Sem telefone" };
 const STATUS: { v: StatusLead; r: string }[] = [
@@ -22,7 +24,8 @@ const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
 export default function RadarNegocios() {
   const [nicho, setNicho] = useState(NICHOS[0].nome);
   const [regiao, setRegiao] = useState("");
-  const [buscado, setBuscado] = useState<{ nicho: string; regiao: string } | null>(null);
+  const [raioKm, setRaioKm] = useState<number>(RAIO_PADRAO_KM);
+  const [buscado, setBuscado] = useState<{ nicho: string; regiao: string; centro: Local; raioKm: number } | null>(null);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [demo, setDemo] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -39,14 +42,14 @@ export default function RadarNegocios() {
 
   async function buscar(e: React.FormEvent) {
     e.preventDefault();
-    if (!regiao.trim()) return setErro("Digite o bairro ou a cidade.");
+    if (!regiao.trim()) return setErro("Digite o bairro e a cidade.");
     setCarregando(true);
     setErro(null);
     try {
       const r = await fetch("/api/buscar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nicho, regiao }),
+        body: JSON.stringify({ nicho, regiao, raioKm }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro ?? "Não deu certo. Tente de novo.");
@@ -62,7 +65,7 @@ export default function RadarNegocios() {
       setNegocios(comStatus);
       setDemo(j.demo);
       if (!j.demo) void lerSites(comStatus);
-      setBuscado({ nicho, regiao: regiao.trim() });
+      setBuscado({ nicho, regiao: regiao.trim(), centro: j.centro, raioKm: j.raioKm });
       setAba("resultados");
       setSelecionado(null);
     } catch (e) {
@@ -114,7 +117,7 @@ export default function RadarNegocios() {
 
       <form
         onSubmit={buscar}
-        className="mt-8 grid gap-3 rounded-[22px] border border-linha bg-painel/80 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-4"
+        className="mt-8 grid gap-3 rounded-[22px] border border-linha bg-painel/80 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-4 lg:grid-cols-[1fr_1.2fr_auto_auto]"
       >
         <label className="block">
           <span className="pl-1 text-[13px] text-texto/60">O que procurar</span>
@@ -142,9 +145,24 @@ export default function RadarNegocios() {
             <input
               value={regiao}
               onChange={(e) => setRegiao(e.target.value)}
-              placeholder="Bairro e cidade"
+              placeholder="Bairro e cidade, ex.: Canaã, Viana"
               className="w-full bg-transparent text-base text-texto outline-none placeholder:text-texto/35"
             />
+          </span>
+        </label>
+        <label className="block">
+          <span className="pl-1 text-[13px] text-texto/60">Raio</span>
+          <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-linha bg-fundo px-3.5 py-3 transition-colors focus-within:border-fosforo/70">
+            <Icone d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+            <select
+              value={raioKm}
+              onChange={(e) => setRaioKm(Number(e.target.value))}
+              className="w-full cursor-pointer appearance-none bg-transparent pr-1 text-base text-texto outline-none"
+            >
+              {RAIOS_KM.map((r) => (
+                <option key={r} value={r} className="bg-painel">{rotuloRaio(r)}</option>
+              ))}
+            </select>
           </span>
         </label>
         <button
@@ -176,8 +194,8 @@ export default function RadarNegocios() {
               <p className="text-texto/70">
                 {buscado ? (
                   <>
-                    <b className="text-texto">{negocios.length}</b> negócios de <b className="text-texto">{buscado.nicho}</b>{" "}
-                    em {buscado.regiao}
+                    <b className="text-texto">{negocios.length}</b> negócios de <b className="text-texto">{buscado.nicho}</b> a até{" "}
+                    {rotuloRaio(buscado.raioKm)} de <b className="text-texto">{buscado.centro.nome}</b>
                   </>
                 ) : (
                   "Escolha um nicho e um bairro para começar."
@@ -233,7 +251,14 @@ export default function RadarNegocios() {
             <p className="mt-6 text-center text-xs text-texto/45">Dados do Google Maps</p>
           </div>
           <div className="order-first h-64 overflow-hidden rounded-[22px] border border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:order-none lg:sticky lg:top-4 lg:h-[440px]">
-            <Mapa negocios={negocios} selecionado={selecionado} onSelecionar={setSelecionado} varrendo={carregando} />
+            <Mapa
+              negocios={negocios}
+              selecionado={selecionado}
+              onSelecionar={setSelecionado}
+              varrendo={carregando}
+              centro={buscado?.centro ?? null}
+              raioKm={buscado?.raioKm ?? raioKm}
+            />
           </div>
         </section>
       ) : (

@@ -2,7 +2,7 @@
 
 Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
-1. **Busque um nicho num bairro.** Cada busca traz até 20 negócios do Google Maps, na lista e no mapa.
+1. **Busque um nicho num bairro.** Escolha o raio (500 m, 1, 2 ou 5 km; o padrão é 1 km). Cada busca traz até 20 negócios do Google Maps dentro do raio, na lista e no radar.
 2. **Veja quem não tem site.** Sem site, só Instagram, só Facebook, só WhatsApp ou site provisório (Linktree, Google Sites, Wix grátis…) vêm primeiro. O app também diz se o telefone é celular ou fixo.
 3. **Veja todos os contatos.** Telefone, e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
 4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
@@ -48,7 +48,7 @@ Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as
 
 ## Como funciona
 
-- `src/app/api/buscar` chama a busca de texto da Places API (New) e classifica cada negócio.
+- `src/app/api/buscar` acha o centro do bairro pelo OpenStreetMap (grátis, sem gastar cota do Google), chama a busca de texto da Places API (New) limitada a um quadrado em volta do raio, tira o que ficou fora do círculo e classifica cada negócio.
 - `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
 - "Minha lista" fica salva no navegador (localStorage).
