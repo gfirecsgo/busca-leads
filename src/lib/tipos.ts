@@ -44,6 +44,8 @@ export type Lead = Negocio & {
   regiao: string;
   status: StatusLead;
   salvoEm: string;
+  /** última mudança, para juntar a lista do navegador com a da nuvem */
+  atualizadoEm?: string;
   /** quando a última mensagem (primeira ou retorno) foi aberta no WhatsApp */
   enviadoEm?: string;
   /** quantos retornos já foram mandados depois da primeira mensagem */

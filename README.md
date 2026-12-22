@@ -42,6 +42,17 @@ Abra http://localhost:3000.
 
 Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota.
 
+## Lista na nuvem (opcional)
+
+Sem isso, a Minha lista fica só no navegador. Para guardar na nuvem e não perder ao limpar o navegador:
+
+1. Crie um projeto grátis em [supabase.com](https://supabase.com).
+2. No **SQL Editor**, rode o arquivo [`supabase/lista.sql`](supabase/lista.sql), com o seu e-mail na última linha. Só esse e-mail consegue ler e gravar a lista.
+3. Em **Project Settings > API**, copie a URL e a chave publicável para `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`.
+4. No app, clique em **Salvar a lista na nuvem** e entre pelo link que chega no e-mail. A lista que já estava no navegador sobe sozinha.
+
+Na nuvem vão só o place ID e o que é seu: nicho, status, datas, anotações e os contatos lidos do site do negócio. Nome, telefone e endereço vêm do Google e ficam só no navegador, porque os termos do Google Maps Platform só deixam guardar o place ID. Num aparelho novo, cada contato aparece com um link para abrir no Google Maps.
+
 ## Prévia de site para o cliente
 
 O botão **Prévia** monta uma página simples com o nome, o nicho e o bairro do negócio, a nota do Google e o botão de WhatsApp dele. No topo, ela avisa que é uma proposta, não o site oficial, e tem um botão para o cliente falar com você. Nada fica guardado em servidor: tudo vai dentro do próprio link (`/p/...`). A página não aparece em buscadores e não inventa preços, avaliações ou serviços.
@@ -75,7 +86,8 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio (hoje só olha o nome)
 
 **Novidades**
-- [ ] "Minha lista" na nuvem (Supabase) com login, para usar no celular e no computador
+- [x] "Minha lista" na nuvem (Supabase) com login por e-mail
+- [ ] Usar a lista no celular (precisa publicar o app com login)
 - [ ] Mais de 20 resultados por busca, com a próxima página do Google
 - [x] Prévia de site para mandar ao cliente
 - [ ] 🌱 Exportar a lista para planilha (CSV)
