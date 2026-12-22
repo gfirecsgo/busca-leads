@@ -90,7 +90,6 @@ export default function RadarNegocios() {
         total: comStatus.length,
         semSite: comStatus.filter((n) => semSiteProprio(n.situacao)).length,
         demo: j.demo,
-        negocios: comStatus,
       });
       setAba("resultados");
       setSelecionado(null);
@@ -99,20 +98,6 @@ export default function RadarNegocios() {
     } finally {
       setCarregando(false);
     }
-  }
-
-  /** Abre o resultado guardado de uma varredura, sem gastar busca. */
-  function abrirVarredura(v: Varredura) {
-    if (!v.negocios) return;
-    setNegocios(v.negocios);
-    setDemo(!!v.demo);
-    setBuscado({ nicho: v.nicho, regiao: v.regiao, centro: v.centro, raioKm: v.raioKm });
-    setNicho(v.nicho);
-    setRegiao(v.regiao);
-    setRaioKm(v.raioKm);
-    setAviso(null);
-    setAba("resultados");
-    setSelecionado(null);
   }
 
   async function lerSites(lista: Negocio[]) {
@@ -222,17 +207,15 @@ export default function RadarNegocios() {
           <p className="flex-1 text-sm text-texto/85">
             Você já varreu <b className="font-semibold text-texto">{aviso.nicho.toLowerCase()}</b> nessa área em{" "}
             {new Date(aviso.quando).toLocaleDateString("pt-BR")} ({rotuloRaio(aviso.raioKm)} de {aviso.centro.nome}):{" "}
-            {aviso.total} negócios, {aviso.semSite} sem site. Varrer de novo gasta 1 busca do Google.
+            {aviso.total} negócios, {aviso.semSite} sem site. Quem você salvou está na Minha lista. Varrer de novo gasta 1 busca do Google.
           </p>
           <div className="flex shrink-0 gap-2">
-            {aviso.negocios && (
-              <button
-                onClick={() => abrirVarredura(aviso)}
-                className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110"
-              >
-                Ver o resultado salvo
-              </button>
-            )}
+            <button
+              onClick={() => setAviso(null)}
+              className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110"
+            >
+              Não varrer
+            </button>
             <button
               onClick={() => buscar(undefined, true)}
               className="rounded-full border border-ambar/50 px-4 py-2 text-sm text-ambar transition hover:bg-ambar/10"
@@ -332,7 +315,7 @@ export default function RadarNegocios() {
       ) : aba === "lista" ? (
         <MinhaLista lista={lista} onStatus={mudarStatus} onRemover={remover} onMensagem={(l) => enviar(l, l.nicho, l.regiao)} />
       ) : (
-        <Varridos historico={historico} onAbrir={abrirVarredura} onApagar={apagar} />
+        <Varridos historico={historico} onApagar={apagar} />
       )}
 
       {editandoModelo && (
@@ -450,8 +433,8 @@ function MinhaLista({
 }
 
 function Varridos({
-  historico, onAbrir, onApagar,
-}: { historico: Varredura[]; onAbrir: (v: Varredura) => void; onApagar: (id: string) => void }) {
+  historico, onApagar,
+}: { historico: Varredura[]; onApagar: (id: string) => void }) {
   const nichos = [...new Set(historico.map((v) => v.nicho))].sort();
   const [filtro, setFiltro] = useState<string>("todos");
   const [ativa, setAtiva] = useState<string | null>(null);
@@ -463,8 +446,9 @@ function Varridos({
     <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_400px]">
       <div className="min-w-0">
         <p className="max-w-2xl text-sm text-texto/60">
-          Cada busca fica guardada aqui com o seu círculo. Se você varrer de novo uma área já coberta, o app avisa antes de
-          gastar a busca. O resultado fica salvo por 30 dias; depois disso fica só o círculo no mapa.
+          Cada busca fica guardada aqui com o seu círculo. Se você varrer de novo uma área já coberta no mesmo nicho, o app
+          avisa antes de gastar a busca. Os negócios em si não ficam guardados aqui (as regras do Google não deixam): salve os
+          que interessam na Minha lista.
         </p>
         {nichos.length > 1 && (
           <div className="mt-4 flex flex-wrap gap-1 text-sm">
@@ -496,14 +480,6 @@ function Varridos({
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => onAbrir(v)}
-                    disabled={!v.negocios}
-                    title={v.negocios ? "Abrir sem gastar busca" : "O resultado passou de 30 dias; busque de novo"}
-                    className="rounded-full border border-linha bg-painel px-4 py-2 text-sm transition hover:bg-painel-claro disabled:opacity-40"
-                  >
-                    Abrir
-                  </button>
                   <button onClick={() => onApagar(v.id)} title="Apagar do histórico" className={botaoRedondo}>×</button>
                 </div>
               </li>

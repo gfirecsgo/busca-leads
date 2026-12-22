@@ -52,7 +52,7 @@ Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as
 - `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
 - "Minha lista" fica salva no navegador (localStorage).
-- "Bairros varridos" guarda cada busca com o seu círculo (`src/lib/varreduras.ts`). Antes de gastar uma busca do Google, `src/app/api/local` acha o centro de graça e o app avisa se a área já foi varrida para o mesmo nicho. O resultado fica guardado por 30 dias; depois só o círculo.
+- "Bairros varridos" guarda cada busca com o seu círculo (`src/lib/varreduras.ts`). Antes de gastar uma busca do Google, `src/app/api/local` acha o centro de graça e o app avisa se a área já foi varrida para o mesmo nicho. Só o círculo, o nicho e as contagens ficam guardados, porque os termos do Google não deixam guardar os dados dos lugares.
 
 Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
 

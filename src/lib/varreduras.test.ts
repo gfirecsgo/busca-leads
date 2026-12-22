@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acharRepetida, limparAntigas, type Varredura } from "./varreduras";
+import { acharRepetida, type Varredura } from "./varreduras";
 
 const canaa = { lat: -20.3574, lng: -40.4376, nome: "Canaã, Viana - ES" };
 const v = (x: Partial<Varredura>): Varredura => ({
@@ -25,18 +25,5 @@ describe("acharRepetida", () => {
   it("devolve a mais recente", () => {
     const h = [v({ id: "a", quando: "2026-12-01T00:00:00Z" }), v({ id: "b" })];
     expect(acharRepetida(h, "Barbearia", canaa, 1)?.id).toBe("b");
-  });
-});
-
-describe("limparAntigas", () => {
-  it("apaga os lugares depois de 30 dias e mantém o círculo", () => {
-    const agora = new Date("2027-02-01T00:00:00Z").getTime();
-    const [velha, nova] = limparAntigas(
-      [v({ negocios: [] }), v({ id: "2", quando: "2027-01-20T00:00:00Z", negocios: [] })],
-      agora,
-    );
-    expect(velha.negocios).toBeUndefined();
-    expect(velha.centro).toEqual(canaa);
-    expect(nova.negocios).toEqual([]);
   });
 });
