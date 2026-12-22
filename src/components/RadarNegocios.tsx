@@ -1,9 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
-import Mapa from "./Mapa";
+import Mapa, { MapaVarridos } from "./Mapa";
+import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
-import { MODELO_PADRAO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
+import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
+import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
+import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
 import { entrarPorEmail, sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
@@ -17,8 +20,12 @@ const STATUS: { v: StatusLead; r: string }[] = [
   { v: "respondeu", r: "Respondeu" },
   { v: "fechado", r: "Fechado" },
   { v: "descartado", r: "Descartado" },
+  { v: "nao_contatar", r: "Não quer contato" },
 ];
 const CHAVE_MODELO = "radar-negocios:modelo";
+const CHAVE_REMETENTE = "radar-negocios:remetente";
+/** Endereço público onde a prévia abre no celular do cliente. Sem ele, a prévia só abre aqui. */
+const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
 const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
 
 export default function RadarNegocios() {
@@ -31,21 +38,38 @@ export default function RadarNegocios() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"sem" | "todos">("todos");
-  const [aba, setAba] = useState<"resultados" | "lista">("resultados");
+  const [aba, setAba] = useState<"resultados" | "lista" | "varridos">("resultados");
+  const [aviso, setAviso] = useState<Varredura | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [editandoModelo, setEditandoModelo] = useState(false);
   const [modelo, setModelo] = useState(() =>
     typeof window === "undefined" ? MODELO_PADRAO : localStorage.getItem(CHAVE_MODELO) ?? localStorage.getItem(CHAVE_MODELO_ANTIGA) ?? MODELO_PADRAO,
   );
-  const { lista, salvar, mudarStatus, remover, nuvem } = useMinhaLista();
+  const { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
+  const { historico, registrar, apagar } = useVarreduras();
+  const naoContatar = useMemo(() => new Set(lista.filter((l) => l.status === "nao_contatar").map((l) => l.id)), [lista]);
+  const qtdRetorno = useMemo(() => lista.filter((l) => precisaRetorno(l)).length, [lista]);
 
-  async function buscar(e: React.FormEvent) {
-    e.preventDefault();
+  async function buscar(e?: React.FormEvent, mesmoAssim = false) {
+    e?.preventDefault();
     if (!regiao.trim()) return setErro("Digite o bairro e a cidade.");
     setCarregando(true);
     setErro(null);
+    setAviso(null);
     try {
+      if (!mesmoAssim) {
+        // acha o centro de graça e confere se essa área já foi varrida, antes de gastar uma busca do Google
+        const l = await fetch("/api/local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ regiao }),
+        });
+        const jl = await l.json();
+        if (!l.ok) throw new Error(jl.erro ?? "Não deu certo. Tente de novo.");
+        const repetida = acharRepetida(historico, nicho, jl.centro, raioKm);
+        if (repetida) return setAviso(repetida);
+      }
       const r = await fetch("/api/buscar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -66,6 +90,15 @@ export default function RadarNegocios() {
       setDemo(j.demo);
       if (!j.demo) void lerSites(comStatus);
       setBuscado({ nicho, regiao: regiao.trim(), centro: j.centro, raioKm: j.raioKm });
+      registrar({
+        nicho,
+        regiao: regiao.trim(),
+        centro: j.centro,
+        raioKm: j.raioKm,
+        total: comStatus.length,
+        semSite: comStatus.filter((n) => semSiteProprio(n.situacao)).length,
+        demo: j.demo,
+      });
       setAba("resultados");
       setSelecionado(null);
     } catch (e) {
@@ -96,11 +129,33 @@ export default function RadarNegocios() {
   const visiveis = filtro === "sem" ? negocios.filter((n) => semSiteProprio(n.situacao)) : negocios;
   const qtdSem = negocios.filter((n) => semSiteProprio(n.situacao)).length;
 
+  const [remetente, setRemetente] = useState<Remetente>(() => {
+    try {
+      return JSON.parse((typeof window !== "undefined" && localStorage.getItem(CHAVE_REMETENTE)) || "") as Remetente;
+    } catch {
+      return { nome: "", whatsapp: "" };
+    }
+  });
+
+  const previaDe = (n: Negocio, nichoDoLead: string, base = PREVIA_PUBLICA) =>
+    base ? linkPrevia(base, montarDadosPrevia(n, nichoDoLead, remetente)) : null;
+
+  function abrirPrevia(n: Negocio, nichoDoLead: string) {
+    window.open(previaDe(n, nichoDoLead, PREVIA_PUBLICA ?? window.location.origin)!, "_blank");
+  }
+
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
-    if (!numero) return;
-    window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo)), "_blank");
+    if (!numero || naoContatar.has(n.id)) return;
+    window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
+  }
+
+  function enviarRetorno(l: Lead) {
+    const numero = melhorWhats(l);
+    if (!numero) return;
+    window.open(linkWhatsApp(numero, montarMensagem(l, l.nicho, MODELO_RETORNO)), "_blank");
+    marcarRetorno(l.id);
   }
 
   return (
@@ -178,6 +233,29 @@ export default function RadarNegocios() {
         </button>
       </form>
       {erro && <p className="mt-3 text-center text-sm text-fosforo">{erro}</p>}
+      {aviso && (
+        <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl border border-ambar/40 bg-ambar/[0.07] p-4 sm:flex-row sm:items-center">
+          <p className="flex-1 text-sm text-texto/85">
+            Você já varreu <b className="font-semibold text-texto">{aviso.nicho.toLowerCase()}</b> nessa área em{" "}
+            {new Date(aviso.quando).toLocaleDateString("pt-BR")} ({rotuloRaio(aviso.raioKm)} de {aviso.centro.nome}):{" "}
+            {aviso.total} negócios, {aviso.semSite} sem site. Quem você salvou está na Minha lista. Varrer de novo gasta 1 busca do Google.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={() => setAviso(null)}
+              className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110"
+            >
+              Não varrer
+            </button>
+            <button
+              onClick={() => buscar(undefined, true)}
+              className="rounded-full border border-ambar/50 px-4 py-2 text-sm text-ambar transition hover:bg-ambar/10"
+            >
+              Varrer de novo
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-10 flex w-fit gap-1 rounded-full border border-linha p-1 text-sm">
         <Aba ativa={aba === "resultados"} onClick={() => setAba("resultados")}>
@@ -185,6 +263,14 @@ export default function RadarNegocios() {
         </Aba>
         <Aba ativa={aba === "lista"} onClick={() => setAba("lista")}>
           Minha lista <span className="text-texto/45">{lista.length}</span>
+          {qtdRetorno > 0 && (
+            <span className="ml-1.5 rounded-full bg-ambar px-1.5 py-px text-[11px] font-semibold text-fundo" title="Esperando retorno">
+              {qtdRetorno}
+            </span>
+          )}
+        </Aba>
+        <Aba ativa={aba === "varridos"} onClick={() => setAba("varridos")}>
+          Bairros varridos <span className="text-texto/45">{historico.length}</span>
         </Aba>
       </div>
 
@@ -234,9 +320,11 @@ export default function RadarNegocios() {
                     indice={negocios.indexOf(n)}
                     ativo={selecionado === n.id}
                     salvo={naLista.has(n.id)}
+                    bloqueado={naoContatar.has(n.id)}
                     onSelecionar={() => setSelecionado(n.id)}
                     onSalvar={() => buscado && salvar([n], buscado.nicho, buscado.regiao)}
                     onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
+                    onPrevia={() => buscado && abrirPrevia(n, buscado.nicho)}
                   />
                 ))}
               </ul>
@@ -262,17 +350,28 @@ export default function RadarNegocios() {
             />
           </div>
         </section>
+      ) : aba === "lista" ? (
+        <MinhaLista
+          lista={lista}
+          onStatus={mudarStatus}
+          onRemover={remover}
+          onMensagem={(l) => enviar(l, l.nicho, l.regiao)}
+          onRetorno={enviarRetorno}
+        />
       ) : (
-        <MinhaLista lista={lista} onStatus={mudarStatus} onRemover={remover} onMensagem={(l) => enviar(l, l.nicho, l.regiao)} />
+        <Varridos historico={historico} onApagar={apagar} />
       )}
 
       {editandoModelo && (
         <EditorModelo
           modelo={modelo}
-          previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t) : null}
-          onSalvar={(m) => {
+          previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t, previaDe(negocios[0], buscado.nicho)) : null}
+          remetente={remetente}
+          onSalvar={(m, r) => {
             setModelo(m);
             localStorage.setItem(CHAVE_MODELO, m);
+            setRemetente(r);
+            localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(r));
             setEditandoModelo(false);
           }}
           onFechar={() => setEditandoModelo(false)}
@@ -283,10 +382,10 @@ export default function RadarNegocios() {
 }
 
 function Linha({
-  n, indice, ativo, salvo, onSelecionar, onSalvar, onMensagem,
+  n, indice, ativo, salvo, bloqueado, onSelecionar, onSalvar, onMensagem, onPrevia,
 }: {
-  n: Negocio; indice: number; ativo: boolean; salvo: boolean;
-  onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void;
+  n: Negocio; indice: number; ativo: boolean; salvo: boolean; bloqueado: boolean;
+  onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
   const quente = semSiteProprio(n.situacao);
   return (
@@ -324,27 +423,43 @@ function Linha({
             ↗
           </a>
         )}
+        <button onClick={onPrevia} title="Ver a prévia de site para este negócio" className={`${botaoRedondo} w-auto px-3 text-[13px]`}>
+          Prévia
+        </button>
         <button onClick={onSalvar} title={salvo ? "Já está na sua lista" : "Salvar na lista"} className={botaoRedondo} disabled={salvo}>
           {salvo ? "✓" : "+"}
         </button>
-        <BotaoMensagem disponivel={!!melhorWhats(n)} onClick={onMensagem} />
+        <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
       </div>
     </li>
   );
 }
 
 function MinhaLista({
-  lista, onStatus, onRemover, onMensagem,
+  lista, onStatus, onRemover, onMensagem, onRetorno,
 }: {
-  lista: Lead[]; onStatus: (id: string, s: StatusLead) => void; onRemover: (id: string) => void; onMensagem: (l: Lead) => void;
+  lista: Lead[];
+  onStatus: (id: string, s: StatusLead) => void;
+  onRemover: (id: string) => void;
+  onMensagem: (l: Lead) => void;
+  onRetorno: (l: Lead) => void;
 }) {
-  const [ver, setVer] = useState<StatusLead | "todos">("todos");
+  const retornar = lista.filter((l) => precisaRetorno(l));
+  const [ver, setVer] = useState<StatusLead | "todos" | "retorno">(() => (retornar.length ? "retorno" : "todos"));
   if (!lista.length)
     return <p className="mt-8 text-texto/60">Sua lista está vazia. Salve negócios pelo “+” ou pelo botão Mensagem.</p>;
-  const mostrados = [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
+  const mostrados =
+    ver === "retorno"
+      ? [...retornar].sort((a, b) => (a.enviadoEm ?? a.salvoEm).localeCompare(b.enviadoEm ?? b.salvoEm))
+      : [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
   return (
     <section className="mt-5">
       <div className="flex flex-wrap gap-1 text-sm">
+        {retornar.length > 0 && (
+          <Aba ativa={ver === "retorno"} onClick={() => setVer("retorno")} tom="ambar">
+            Retornar <span className="opacity-70">{retornar.length}</span>
+          </Aba>
+        )}
         <Aba ativa={ver === "todos"} onClick={() => setVer("todos")}>Todos <span className="text-texto/45">{lista.length}</span></Aba>
         {STATUS.map((s) => (
           <Aba key={s.v} ativa={ver === s.v} onClick={() => setVer(s.v)}>
@@ -352,37 +467,69 @@ function MinhaLista({
           </Aba>
         ))}
       </div>
-      <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
-        {mostrados.map((l) => (
-          <li key={l.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">
-                {l.nome}
-                {!l.endereco && l.googleUrl && (
-                  <a href={l.googleUrl} target="_blank" rel="noreferrer" className="ml-2 text-[13px] font-normal text-fosforo underline-offset-4 hover:underline">
-                    ver no Google Maps
-                  </a>
-                )}
-              </p>
-              <p className="mt-1 text-[13px] text-texto/60">
-                {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
-              </p>
-              <ContatosLinha n={l} />
-            </div>
-            <div className="flex items-center gap-2">
-              <select
-                value={l.status}
-                onChange={(e) => onStatus(l.id, e.target.value as StatusLead)}
-                className="rounded-full border border-linha bg-painel px-3 py-2 text-sm outline-none"
-              >
-                {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
-              </select>
-              <BotaoMensagem disponivel={!!melhorWhats(l)} onClick={() => onMensagem(l)} />
-              <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {ver === "retorno" && (
+        <p className="mt-4 max-w-2xl text-sm text-texto/60">
+          Estes receberam mensagem há {DIAS_TEXTO} ou mais e não responderam. O botão Retorno abre o WhatsApp com uma segunda
+          mensagem curta, que oferece parar de mandar. Se a pessoa pedir, marque “Não quer contato” e o app não deixa mandar de novo.
+        </p>
+      )}
+      {mostrados.length === 0 ? (
+        <p className="mt-6 text-sm text-texto/50">Nada aqui por enquanto.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
+          {mostrados.map((l) => {
+            const atrasado = precisaRetorno(l);
+            const bloqueado = l.status === "nao_contatar";
+            return (
+              <li key={l.id} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center ${bloqueado ? "opacity-60" : ""}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {l.nome}
+                    {!l.endereco && l.googleUrl && (
+                      <a href={l.googleUrl} target="_blank" rel="noreferrer" className="ml-2 text-[13px] font-normal text-fosforo underline-offset-4 hover:underline">
+                        ver no Google Maps
+                      </a>
+                    )}
+                  </p>
+                  <p className="mt-1 text-[13px] text-texto/60">
+                    {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
+                  </p>
+                  {l.status === "enviado" && (
+                    <p className={`mt-1 text-[13px] ${atrasado ? "text-ambar" : "text-texto/50"}`}>
+                      {(l.retornos ?? 0) > 0 ? "Retorno mandado" : "Mensagem mandada"} {textoDias(diasDesde(l.enviadoEm ?? l.salvoEm))}
+                      {(l.retornos ?? 0) > 0 && `, ${l.retornos} de ${MAX_RETORNOS} retornos`}
+                    </p>
+                  )}
+                  <ContatosLinha n={l} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={l.status}
+                    onChange={(e) => onStatus(l.id, e.target.value as StatusLead)}
+                    aria-label="Situação do contato"
+                    className="rounded-full border border-linha bg-painel px-3 py-2 text-sm outline-none"
+                  >
+                    {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
+                  </select>
+                  {atrasado ? (
+                    <button
+                      onClick={() => onRetorno(l)}
+                      disabled={!melhorWhats(l)}
+                      title="Abrir o WhatsApp com a mensagem de retorno"
+                      className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110 disabled:opacity-40"
+                    >
+                      Retorno
+                    </button>
+                  ) : (
+                    <BotaoMensagem disponivel={!!melhorWhats(l) && !bloqueado} bloqueado={bloqueado} onClick={() => onMensagem(l)} />
+                  )}
+                  <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
@@ -465,17 +612,107 @@ function Nuvem({ estado, email }: { estado: EstadoNuvem; email: string | null })
   );
 }
 
+function Varridos({
+  historico, onApagar,
+}: { historico: Varredura[]; onApagar: (id: string) => void }) {
+  const nichos = [...new Set(historico.map((v) => v.nicho))].sort();
+  const [filtro, setFiltro] = useState<string>("todos");
+  const [ativa, setAtiva] = useState<string | null>(null);
+  const mostrados = [...historico]
+    .filter((v) => filtro === "todos" || v.nicho === filtro)
+    .sort((a, b) => b.quando.localeCompare(a.quando));
+  const areas = mostrados.map((v) => ({ id: v.id, centro: v.centro, raioKm: v.raioKm, rotulo: `${v.nicho}, ${v.centro.nome}` }));
+  return (
+    <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_400px]">
+      <div className="min-w-0">
+        <p className="max-w-2xl text-sm text-texto/60">
+          Cada busca fica guardada aqui com o seu círculo. Se você varrer de novo uma área já coberta no mesmo nicho, o app
+          avisa antes de gastar a busca. Os negócios em si não ficam guardados aqui (as regras do Google não deixam): salve os
+          que interessam na Minha lista.
+        </p>
+        {nichos.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-1 text-sm">
+            <Aba ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos</Aba>
+            {nichos.map((n) => (
+              <Aba key={n} ativa={filtro === n} onClick={() => setFiltro(n)}>{n}</Aba>
+            ))}
+          </div>
+        )}
+        {mostrados.length === 0 ? (
+          <p className="mt-6 text-texto/60">Nenhum bairro varrido ainda. Faça uma busca e ela aparece aqui.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
+            {mostrados.map((v) => (
+              <li
+                key={v.id}
+                onMouseEnter={() => setAtiva(v.id)}
+                onMouseLeave={() => setAtiva(null)}
+                className={`flex flex-col gap-3 px-4 py-4 transition sm:flex-row sm:items-center ${ativa === v.id ? "bg-ambar/[0.06]" : ""}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">
+                    {v.nicho} <span className="text-texto/50">em</span> {v.centro.nome}
+                  </p>
+                  <p className="mt-1 text-[13px] text-texto/60">
+                    {rotuloRaio(v.raioKm)} de raio, {new Date(v.quando).toLocaleDateString("pt-BR")}.{" "}
+                    <span className="text-fosforo/90">{v.semSite} sem site</span> de {v.total}
+                    {v.demo && ", demonstração"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => onApagar(v.id)} title="Apagar do histórico" className={botaoRedondo}>×</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="relative h-[360px] overflow-hidden rounded-2xl border border-linha lg:sticky lg:top-4 lg:h-[520px]">
+        <MapaVarridos areas={areas} ativa={ativa} />
+      </div>
+    </section>
+  );
+}
+
+const DIAS_TEXTO = `${DIAS_PARA_RETORNO} dias`;
+
 function EditorModelo({
-  modelo, previa, onSalvar, onFechar,
-}: { modelo: string; previa: ((t: string) => string) | null; onSalvar: (m: string) => void; onFechar: () => void }) {
+  modelo, previa, remetente, onSalvar, onFechar,
+}: {
+  modelo: string; previa: ((t: string) => string) | null; remetente: Remetente;
+  onSalvar: (m: string, r: Remetente) => void; onFechar: () => void;
+}) {
   const [texto, setTexto] = useState(modelo);
+  const [quem, setQuem] = useState(remetente);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-fundo/80 backdrop-blur-sm p-4" onClick={onFechar}>
       <div className="w-full max-w-2xl rounded-2xl border border-linha bg-painel p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-medium">Sua mensagem</h2>
         <p className="mt-1 text-sm text-texto/60">
-          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"} e {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.).
+          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.)
+          e {"{previa}"} (o link da prévia de site, quando ela está publicada).
         </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-texto/70">
+            Seu nome na prévia
+            <input
+              value={quem.nome}
+              onChange={(e) => setQuem({ ...quem, nome: e.target.value })}
+              placeholder="Ex.: Henrique Sites"
+              className="mt-1 w-full rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
+            />
+          </label>
+          <label className="block text-sm text-texto/70">
+            Seu WhatsApp (o cliente fala com você pela prévia)
+            <input
+              value={quem.whatsapp}
+              onChange={(e) => setQuem({ ...quem, whatsapp: e.target.value })}
+              placeholder="(27) 99999-9999"
+              inputMode="tel"
+              className="mt-1 w-full rounded-xl border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-fosforo/60"
+            />
+          </label>
+        </div>
         <textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
@@ -492,7 +729,7 @@ function EditorModelo({
           <button onClick={() => setTexto(MODELO_PADRAO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
           <div className="flex gap-2">
             <button onClick={onFechar} className="rounded-full px-4 py-2 text-sm text-texto/70">Cancelar</button>
-            <button onClick={() => onSalvar(texto)} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
+            <button onClick={() => onSalvar(texto, quem)} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
           </div>
         </div>
       </div>
@@ -503,12 +740,12 @@ function EditorModelo({
 const botaoRedondo =
   "grid size-9 place-items-center rounded-full border border-linha bg-painel text-sm text-texto/80 transition hover:bg-painel-claro disabled:text-fosforo";
 
-function BotaoMensagem({ disponivel, onClick }: { disponivel: boolean; onClick: () => void }) {
+function BotaoMensagem({ disponivel, bloqueado = false, onClick }: { disponivel: boolean; bloqueado?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={!disponivel}
-      title={disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
+      title={bloqueado ? "Pediu para não receber mensagens" : disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
       className="flex items-center gap-2 rounded-full border border-linha bg-painel px-4 py-2 text-sm transition hover:bg-painel-claro disabled:opacity-40"
     >
       <svg viewBox="0 0 24 24" className="size-4 fill-[#4ade80]" aria-hidden>
@@ -519,11 +756,15 @@ function BotaoMensagem({ disponivel, onClick }: { disponivel: boolean; onClick: 
   );
 }
 
-function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
+function Aba({
+  ativa, onClick, children, tom = "fosforo",
+}: { ativa: boolean; onClick: () => void; children: React.ReactNode; tom?: "fosforo" | "ambar" }) {
+  const ligada = tom === "ambar" ? "bg-ambar/15 text-ambar ring-1 ring-ambar/40" : "bg-fosforo/15 text-fosforo ring-1 ring-fosforo/40";
+  const desligada = tom === "ambar" ? "text-ambar/80 hover:text-ambar" : "text-texto/70 hover:text-texto";
   return (
     <button
       onClick={onClick}
-      className={`whitespace-nowrap rounded-full px-4 py-1.5 transition ${ativa ? "bg-fosforo/15 text-fosforo ring-1 ring-fosforo/40" : "text-texto/70 hover:text-texto"}`}
+      className={`whitespace-nowrap rounded-full px-4 py-1.5 transition ${ativa ? ligada : desligada}`}
     >
       {children}
     </button>

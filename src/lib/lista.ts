@@ -101,10 +101,12 @@ export function useMinhaLista() {
         const ids = new Map(l.map((x) => [x.id, x]));
         for (const n of negocios) {
           const ja = ids.get(n.id);
+          const agora = new Date().toISOString();
+          const enviadoEm = status === "enviado" ? agora : undefined;
           if (ja) {
-            if (status !== "novo" && ja.status === "novo") ids.set(n.id, { ...ja, status });
+            if (status !== "novo" && ja.status === "novo") ids.set(n.id, { ...ja, status, enviadoEm: enviadoEm ?? ja.enviadoEm });
           } else {
-            ids.set(n.id, { ...n, nicho, regiao, status, salvoEm: new Date().toISOString() });
+            ids.set(n.id, { ...n, nicho, regiao, status, salvoEm: agora, enviadoEm });
           }
         }
         return [...ids.values()];
@@ -113,13 +115,29 @@ export function useMinhaLista() {
   );
 
   const mudarStatus = useCallback(
-    (id: string, status: StatusLead) => gravar((l) => l.map((x) => (x.id === id ? { ...x, status } : x))),
+    (id: string, status: StatusLead) =>
+      gravar((l) =>
+        l.map((x) =>
+          x.id !== id
+            ? x
+            : { ...x, status, enviadoEm: status === "enviado" && x.status !== "enviado" ? new Date().toISOString() : x.enviadoEm },
+        ),
+      ),
+    [gravar],
+  );
+
+  /** Conta um retorno mandado e recomeça a espera a partir de agora. */
+  const marcarRetorno = useCallback(
+    (id: string) =>
+      gravar((l) =>
+        l.map((x) => (x.id === id ? { ...x, retornos: (x.retornos ?? 0) + 1, enviadoEm: new Date().toISOString() } : x)),
+      ),
     [gravar],
   );
 
   const remover = useCallback((id: string) => gravar((l) => l.filter((x) => x.id !== id)), [gravar]);
 
-  return { lista, salvar, mudarStatus, remover, nuvem: { estado, email: sessao?.user.email ?? null, sincronizar } };
+  return { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem: { estado, email: sessao?.user.email ?? null, sincronizar } };
 }
 
 /** Manda o link de entrada para o e-mail. Abrir o link no mesmo navegador entra no app. */

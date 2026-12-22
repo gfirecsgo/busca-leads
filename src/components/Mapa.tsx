@@ -208,3 +208,103 @@ export default function Mapa(props: Props) {
     </div>
   );
 }
+
+type Area = { id: string; centro: Local; raioKm: number; rotulo: string };
+
+/** Os círculos de tudo o que já foi varrido, enquadrados juntos. */
+function Areas({ areas, ativa }: { areas: Area[]; ativa: string | null }) {
+  const mapa = useMap();
+  useEffect(() => {
+    if (!mapa || !areas.length) return;
+    const b = new google.maps.LatLngBounds();
+    const circulos = areas.map((a) => {
+      const c = new google.maps.Circle({
+        map: mapa,
+        center: a.centro,
+        radius: a.raioKm * 1000,
+        strokeColor: a.id === ativa ? "#ffc04d" : "#39ff88",
+        strokeOpacity: a.id === ativa ? 0.9 : 0.55,
+        strokeWeight: a.id === ativa ? 2 : 1.2,
+        fillColor: a.id === ativa ? "#ffc04d" : "#39ff88",
+        fillOpacity: a.id === ativa ? 0.12 : 0.07,
+        clickable: false,
+      });
+      b.union(c.getBounds()!);
+      return c;
+    });
+    mapa.fitBounds(b, 24);
+    return () => circulos.forEach((c) => c.setMap(null));
+  }, [mapa, areas, ativa]);
+  return null;
+}
+
+/** Sem chave: os círculos desenhados na tela do radar, na posição certa entre si. */
+function EsbocoAreas({ areas, ativa }: { areas: Area[]; ativa: string | null }) {
+  const lat0 = areas.reduce((t, a) => t + a.centro.lat, 0) / areas.length;
+  const kmX = (lng: number) => lng * 111.32 * Math.cos((lat0 * Math.PI) / 180);
+  const kmY = (lat: number) => lat * 111.32;
+  const xs = areas.flatMap((a) => [kmX(a.centro.lng) - a.raioKm, kmX(a.centro.lng) + a.raioKm]);
+  const ys = areas.flatMap((a) => [kmY(a.centro.lat) - a.raioKm, kmY(a.centro.lat) + a.raioKm]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const lado = Math.max(x1 - x0, y1 - y0) * 1.12;
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const pct = (km: number) => (km / lado) * 100;
+  return (
+    <div className="relative h-full w-full bg-[radial-gradient(circle_at_center,#0f2a1e,#06110d_70%)]" style={{ containerType: "size" }}>
+      <Tela />
+      <div
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        style={{ width: "min(94cqw, 94cqh)", height: "min(94cqw, 94cqh)" }}
+      >
+        {areas.map((a) => {
+          const on = a.id === ativa;
+          return (
+            <span
+              key={a.id}
+              title={a.rotulo}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border ${
+                on ? "z-10 border-ambar bg-ambar/15 shadow-[0_0_22px_-6px_#ffc04d]" : "border-fosforo/50 bg-fosforo/[0.07]"
+              }`}
+              style={{
+                left: `${50 + pct(kmX(a.centro.lng) - cx)}%`,
+                top: `${50 - pct(kmY(a.centro.lat) - cy)}%`,
+                width: `${pct(a.raioKm * 2)}%`,
+                height: `${pct(a.raioKm * 2)}%`,
+              }}
+            />
+          );
+        })}
+      </div>
+      <p className="absolute bottom-2.5 right-3 text-[11px] text-texto/45">Mapa ilustrativo: falta a chave do Google</p>
+    </div>
+  );
+}
+
+export function MapaVarridos({ areas, ativa }: { areas: Area[]; ativa: string | null }) {
+  if (!areas.length)
+    return (
+      <div className="relative grid h-full place-items-center bg-[radial-gradient(circle_at_center,#0f2a1e,#06110d_70%)]">
+        <Tela />
+        <p className="relative max-w-[16rem] text-center text-sm text-texto/55">Cada bairro que você varrer vira um círculo aqui.</p>
+      </div>
+    );
+  if (!chave) return <EsbocoAreas areas={areas} ativa={ativa} />;
+  return (
+    <div className="relative h-full w-full">
+      <APIProvider apiKey={chave} language="pt-BR" region="BR">
+        <Map
+          mapId="DEMO_MAP_ID"
+          colorScheme="DARK"
+          defaultCenter={areas[0].centro}
+          defaultZoom={13}
+          disableDefaultUI
+          zoomControl
+          gestureHandling="greedy"
+          className="h-full w-full"
+        >
+          <Areas areas={areas} ativa={ativa} />
+        </Map>
+      </APIProvider>
+    </div>
+  );
+}
