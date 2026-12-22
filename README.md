@@ -139,6 +139,10 @@ Tem outra ideia? [Abra uma issue](../../issues/new/choose).
 
 Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do [Roadmap](#roadmap) e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos, testes e build).
 
+## Apoie o projeto
+
+Se o Radar de Negócios te ajudou e você quiser ajudar a manter o projeto, apoie pelo [Patreon](https://www.patreon.com/c/gfirecsgo). Contribuir com código, testes e ideias também ajuda muito.
+
 ## Licença
 
 [MIT](LICENSE): pode usar, copiar, modificar e distribuir, inclusive em projetos comerciais, desde que mantenha o aviso de licença.
