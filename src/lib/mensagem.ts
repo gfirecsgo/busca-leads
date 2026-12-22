@@ -9,6 +9,12 @@ Eu crio sites para {nicho}: uma página bonita, rápida no celular, que aparece 
 
 Posso te mandar um modelo de como ficaria o site da {nome}? Sem compromisso.`;
 
+export const MODELO_RETORNO = `Oi, tudo bem? Passando só pra saber se você viu minha mensagem sobre o site da {nome}.
+
+Se tiver interesse, te mando um modelo de como ficaria, sem compromisso.
+
+Se preferir não receber mais mensagens minhas, é só avisar que eu não mando mais.`;
+
 const GANCHOS: Record<Situacao, string> = {
   sem_site:
     "Reparei que vocês ainda não têm um site, e hoje muita gente pesquisa no Google antes de escolher.",
