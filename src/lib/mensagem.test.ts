@@ -47,6 +47,16 @@ describe("linkWhatsApp", () => {
   });
 });
 
+describe("mensagem de retorno", () => {
+  it("é curta, usa o nome e oferece parar de mandar", async () => {
+    const { MODELO_RETORNO } = await import("./mensagem");
+    const m = montarMensagem(base, "Clínica veterinária", MODELO_RETORNO);
+    expect(m).toContain("site da Clínica Patas");
+    expect(m).toContain("não receber mais mensagens");
+    expect(m.length).toBeLessThan(320);
+  });
+});
+
 describe("prévia na mensagem", () => {
   it("põe o link quando a prévia está publicada", () => {
     expect(montarMensagem(base, "Clínica veterinária", undefined, "https://x.app/p/abc")).toContain(

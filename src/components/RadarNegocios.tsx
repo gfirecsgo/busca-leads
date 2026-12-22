@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import Mapa from "./Mapa";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
-import { MODELO_PADRAO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
+import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
+import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
 import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
 import { useMinhaLista } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
@@ -18,6 +19,7 @@ const STATUS: { v: StatusLead; r: string }[] = [
   { v: "respondeu", r: "Respondeu" },
   { v: "fechado", r: "Fechado" },
   { v: "descartado", r: "Descartado" },
+  { v: "nao_contatar", r: "Não quer contato" },
 ];
 const CHAVE_MODELO = "radar-negocios:modelo";
 const CHAVE_REMETENTE = "radar-negocios:remetente";
@@ -41,8 +43,10 @@ export default function RadarNegocios() {
   const [modelo, setModelo] = useState(() =>
     typeof window === "undefined" ? MODELO_PADRAO : localStorage.getItem(CHAVE_MODELO) ?? localStorage.getItem(CHAVE_MODELO_ANTIGA) ?? MODELO_PADRAO,
   );
-  const { lista, salvar, mudarStatus, remover } = useMinhaLista();
+  const { lista, salvar, mudarStatus, marcarRetorno, remover } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
+  const naoContatar = useMemo(() => new Set(lista.filter((l) => l.status === "nao_contatar").map((l) => l.id)), [lista]);
+  const qtdRetorno = useMemo(() => lista.filter((l) => precisaRetorno(l)).length, [lista]);
 
   async function buscar(e: React.FormEvent) {
     e.preventDefault();
@@ -117,9 +121,16 @@ export default function RadarNegocios() {
 
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
-    if (!numero) return;
+    if (!numero || naoContatar.has(n.id)) return;
     window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
+  }
+
+  function enviarRetorno(l: Lead) {
+    const numero = melhorWhats(l);
+    if (!numero) return;
+    window.open(linkWhatsApp(numero, montarMensagem(l, l.nicho, MODELO_RETORNO)), "_blank");
+    marcarRetorno(l.id);
   }
 
   return (
@@ -203,6 +214,11 @@ export default function RadarNegocios() {
         </Aba>
         <Aba ativa={aba === "lista"} onClick={() => setAba("lista")}>
           Minha lista <span className="text-texto/45">{lista.length}</span>
+          {qtdRetorno > 0 && (
+            <span className="ml-1.5 rounded-full bg-ambar px-1.5 py-px text-[11px] font-semibold text-fundo" title="Esperando retorno">
+              {qtdRetorno}
+            </span>
+          )}
         </Aba>
       </div>
 
@@ -252,6 +268,7 @@ export default function RadarNegocios() {
                     indice={negocios.indexOf(n)}
                     ativo={selecionado === n.id}
                     salvo={naLista.has(n.id)}
+                    bloqueado={naoContatar.has(n.id)}
                     onSelecionar={() => setSelecionado(n.id)}
                     onSalvar={() => buscado && salvar([n], buscado.nicho, buscado.regiao)}
                     onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
@@ -282,7 +299,13 @@ export default function RadarNegocios() {
           </div>
         </section>
       ) : (
-        <MinhaLista lista={lista} onStatus={mudarStatus} onRemover={remover} onMensagem={(l) => enviar(l, l.nicho, l.regiao)} />
+        <MinhaLista
+          lista={lista}
+          onStatus={mudarStatus}
+          onRemover={remover}
+          onMensagem={(l) => enviar(l, l.nicho, l.regiao)}
+          onRetorno={enviarRetorno}
+        />
       )}
 
       {editandoModelo && (
@@ -305,9 +328,9 @@ export default function RadarNegocios() {
 }
 
 function Linha({
-  n, indice, ativo, salvo, onSelecionar, onSalvar, onMensagem, onPrevia,
+  n, indice, ativo, salvo, bloqueado, onSelecionar, onSalvar, onMensagem, onPrevia,
 }: {
-  n: Negocio; indice: number; ativo: boolean; salvo: boolean;
+  n: Negocio; indice: number; ativo: boolean; salvo: boolean; bloqueado: boolean;
   onSelecionar: () => void; onSalvar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
   const quente = semSiteProprio(n.situacao);
@@ -352,24 +375,37 @@ function Linha({
         <button onClick={onSalvar} title={salvo ? "Já está na sua lista" : "Salvar na lista"} className={botaoRedondo} disabled={salvo}>
           {salvo ? "✓" : "+"}
         </button>
-        <BotaoMensagem disponivel={!!melhorWhats(n)} onClick={onMensagem} />
+        <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
       </div>
     </li>
   );
 }
 
 function MinhaLista({
-  lista, onStatus, onRemover, onMensagem,
+  lista, onStatus, onRemover, onMensagem, onRetorno,
 }: {
-  lista: Lead[]; onStatus: (id: string, s: StatusLead) => void; onRemover: (id: string) => void; onMensagem: (l: Lead) => void;
+  lista: Lead[];
+  onStatus: (id: string, s: StatusLead) => void;
+  onRemover: (id: string) => void;
+  onMensagem: (l: Lead) => void;
+  onRetorno: (l: Lead) => void;
 }) {
-  const [ver, setVer] = useState<StatusLead | "todos">("todos");
+  const retornar = lista.filter((l) => precisaRetorno(l));
+  const [ver, setVer] = useState<StatusLead | "todos" | "retorno">(() => (retornar.length ? "retorno" : "todos"));
   if (!lista.length)
     return <p className="mt-8 text-texto/60">Sua lista está vazia. Salve negócios pelo “+” ou pelo botão Mensagem.</p>;
-  const mostrados = [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
+  const mostrados =
+    ver === "retorno"
+      ? [...retornar].sort((a, b) => (a.enviadoEm ?? a.salvoEm).localeCompare(b.enviadoEm ?? b.salvoEm))
+      : [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
   return (
     <section className="mt-5">
       <div className="flex flex-wrap gap-1 text-sm">
+        {retornar.length > 0 && (
+          <Aba ativa={ver === "retorno"} onClick={() => setVer("retorno")} tom="ambar">
+            Retornar <span className="opacity-70">{retornar.length}</span>
+          </Aba>
+        )}
         <Aba ativa={ver === "todos"} onClick={() => setVer("todos")}>Todos <span className="text-texto/45">{lista.length}</span></Aba>
         {STATUS.map((s) => (
           <Aba key={s.v} ativa={ver === s.v} onClick={() => setVer(s.v)}>
@@ -377,33 +413,67 @@ function MinhaLista({
           </Aba>
         ))}
       </div>
-      <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
-        {mostrados.map((l) => (
-          <li key={l.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{l.nome}</p>
-              <p className="mt-1 text-[13px] text-texto/60">
-                {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
-              </p>
-              <ContatosLinha n={l} />
-            </div>
-            <div className="flex items-center gap-2">
-              <select
-                value={l.status}
-                onChange={(e) => onStatus(l.id, e.target.value as StatusLead)}
-                className="rounded-full border border-linha bg-painel px-3 py-2 text-sm outline-none"
-              >
-                {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
-              </select>
-              <BotaoMensagem disponivel={!!melhorWhats(l)} onClick={() => onMensagem(l)} />
-              <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {ver === "retorno" && (
+        <p className="mt-4 max-w-2xl text-sm text-texto/60">
+          Estes receberam mensagem há {DIAS_TEXTO} ou mais e não responderam. O botão Retorno abre o WhatsApp com uma segunda
+          mensagem curta, que oferece parar de mandar. Se a pessoa pedir, marque “Não quer contato” e o app não deixa mandar de novo.
+        </p>
+      )}
+      {mostrados.length === 0 ? (
+        <p className="mt-6 text-sm text-texto/50">Nada aqui por enquanto.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-linha overflow-hidden rounded-2xl border border-linha bg-painel">
+          {mostrados.map((l) => {
+            const atrasado = precisaRetorno(l);
+            const bloqueado = l.status === "nao_contatar";
+            return (
+              <li key={l.id} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center ${bloqueado ? "opacity-60" : ""}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{l.nome}</p>
+                  <p className="mt-1 text-[13px] text-texto/60">
+                    {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
+                  </p>
+                  {l.status === "enviado" && (
+                    <p className={`mt-1 text-[13px] ${atrasado ? "text-ambar" : "text-texto/50"}`}>
+                      {(l.retornos ?? 0) > 0 ? "Retorno mandado" : "Mensagem mandada"} {textoDias(diasDesde(l.enviadoEm ?? l.salvoEm))}
+                      {(l.retornos ?? 0) > 0 && `, ${l.retornos} de ${MAX_RETORNOS} retornos`}
+                    </p>
+                  )}
+                  <ContatosLinha n={l} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={l.status}
+                    onChange={(e) => onStatus(l.id, e.target.value as StatusLead)}
+                    aria-label="Situação do contato"
+                    className="rounded-full border border-linha bg-painel px-3 py-2 text-sm outline-none"
+                  >
+                    {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
+                  </select>
+                  {atrasado ? (
+                    <button
+                      onClick={() => onRetorno(l)}
+                      disabled={!melhorWhats(l)}
+                      title="Abrir o WhatsApp com a mensagem de retorno"
+                      className="rounded-full bg-ambar px-4 py-2 text-sm font-semibold text-fundo transition hover:brightness-110 disabled:opacity-40"
+                    >
+                      Retorno
+                    </button>
+                  ) : (
+                    <BotaoMensagem disponivel={!!melhorWhats(l) && !bloqueado} bloqueado={bloqueado} onClick={() => onMensagem(l)} />
+                  )}
+                  <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
+
+const DIAS_TEXTO = `${DIAS_PARA_RETORNO} dias`;
 
 function EditorModelo({
   modelo, previa, remetente, onSalvar, onFechar,
@@ -469,12 +539,12 @@ function EditorModelo({
 const botaoRedondo =
   "grid size-9 place-items-center rounded-full border border-linha bg-painel text-sm text-texto/80 transition hover:bg-painel-claro disabled:text-fosforo";
 
-function BotaoMensagem({ disponivel, onClick }: { disponivel: boolean; onClick: () => void }) {
+function BotaoMensagem({ disponivel, bloqueado = false, onClick }: { disponivel: boolean; bloqueado?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={!disponivel}
-      title={disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
+      title={bloqueado ? "Pediu para não receber mensagens" : disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
       className="flex items-center gap-2 rounded-full border border-linha bg-painel px-4 py-2 text-sm transition hover:bg-painel-claro disabled:opacity-40"
     >
       <svg viewBox="0 0 24 24" className="size-4 fill-[#4ade80]" aria-hidden>
@@ -485,11 +555,15 @@ function BotaoMensagem({ disponivel, onClick }: { disponivel: boolean; onClick: 
   );
 }
 
-function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
+function Aba({
+  ativa, onClick, children, tom = "fosforo",
+}: { ativa: boolean; onClick: () => void; children: React.ReactNode; tom?: "fosforo" | "ambar" }) {
+  const ligada = tom === "ambar" ? "bg-ambar/15 text-ambar ring-1 ring-ambar/40" : "bg-fosforo/15 text-fosforo ring-1 ring-fosforo/40";
+  const desligada = tom === "ambar" ? "text-ambar/80 hover:text-ambar" : "text-texto/70 hover:text-texto";
   return (
     <button
       onClick={onClick}
-      className={`whitespace-nowrap rounded-full px-4 py-1.5 transition ${ativa ? "bg-fosforo/15 text-fosforo ring-1 ring-fosforo/40" : "text-texto/70 hover:text-texto"}`}
+      className={`whitespace-nowrap rounded-full px-4 py-1.5 transition ${ativa ? ligada : desligada}`}
     >
       {children}
     </button>

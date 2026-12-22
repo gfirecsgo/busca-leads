@@ -37,12 +37,16 @@ export type Negocio = {
   contatos?: Contatos;
 };
 
-export type StatusLead = "novo" | "enviado" | "respondeu" | "fechado" | "descartado";
+export type StatusLead = "novo" | "enviado" | "respondeu" | "fechado" | "descartado" | "nao_contatar";
 
 export type Lead = Negocio & {
   nicho: string;
   regiao: string;
   status: StatusLead;
   salvoEm: string;
+  /** quando a última mensagem (primeira ou retorno) foi aberta no WhatsApp */
+  enviadoEm?: string;
+  /** quantos retornos já foram mandados depois da primeira mensagem */
+  retornos?: number;
   nota_interna?: string;
 };

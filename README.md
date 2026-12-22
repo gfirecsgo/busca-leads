@@ -57,7 +57,7 @@ Importe o repositório em [vercel.com/new](https://vercel.com/new). Para publica
 - `src/app/api/buscar` acha o centro do bairro pelo OpenStreetMap (grátis, sem gastar cota do Google), chama a busca de texto da Places API (New) limitada a um quadrado em volta do raio, tira o que ficou fora do círculo e classifica cada negócio.
 - `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
 - `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
-- "Minha lista" fica salva no navegador (localStorage).
+- "Minha lista" fica salva no navegador (localStorage). Quem recebeu mensagem e não respondeu em 3 dias aparece em "Retornar", com uma segunda mensagem pronta (`src/lib/retorno.ts`), no máximo 2 vezes.
 
 Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
 
@@ -81,7 +81,8 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
 - [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
 - [ ] Avisar quando um negócio já foi contatado em outra busca
-- [ ] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
+- [x] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
+- [x] Lembrete de retorno para quem não respondeu, com segunda mensagem pronta
 
 **Qualidade**
 - [x] Testes automáticos para `classificar.ts`, `extrair.ts` e `mensagem.ts` (`npm test`)
