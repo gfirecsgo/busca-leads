@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { linkWhatsApp, montarMensagem } from "./mensagem";
+import type { Negocio } from "./tipos";
+
+const base: Negocio = {
+  id: "1",
+  nome: "Clínica Patas",
+  endereco: "",
+  bairro: "Jardim da Penha",
+  lat: 0,
+  lng: 0,
+  telefone: "(27) 99812-3344",
+  tipoTelefone: "celular",
+  whatsapp: "5527998123344",
+  site: null,
+  situacao: "sem_site",
+  nota: 4.8,
+  avaliacoes: 64,
+  googleUrl: null,
+};
+
+describe("montarMensagem", () => {
+  it("usa o nome, o bairro, a nota e o nicho", () => {
+    const m = montarMensagem(base, "Clínica veterinária");
+    expect(m).toContain("Vi a Clínica Patas no Google aqui em Jardim da Penha");
+    expect(m).toContain("nota 4,8 em 64 avaliações");
+    expect(m).toContain("clínicas veterinárias");
+    expect(m).toContain("ainda não têm um site");
+  });
+
+  it("muda a frase quando o negócio é só Instagram", () => {
+    expect(montarMensagem({ ...base, situacao: "so_instagram" }, "Barbearia")).toContain("divulgam pelo Instagram");
+  });
+
+  it("não fala da nota quando há poucas avaliações", () => {
+    expect(montarMensagem({ ...base, avaliacoes: 2 }, "Barbearia")).not.toContain("avaliações");
+  });
+
+  it("aceita uma mensagem própria", () => {
+    expect(montarMensagem(base, "Barbearia", "Oi, {nome}!")).toBe("Oi, Clínica Patas!");
+  });
+});
+
+describe("linkWhatsApp", () => {
+  it("codifica o texto no link", () => {
+    expect(linkWhatsApp("5527998123344", "Oi, tudo bem?")).toBe("https://wa.me/5527998123344?text=Oi%2C%20tudo%20bem%3F");
+  });
+});
