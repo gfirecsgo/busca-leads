@@ -1,0 +1,8 @@
+# Publicação das prévias de site na Netlify. Coloque SO_PREVIA=1 nas variáveis do projeto.
+# O adaptador do Next.js (OpenNext) entra sozinho no build.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
