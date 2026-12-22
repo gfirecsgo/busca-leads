@@ -1,45 +1,6 @@
 import type { Contatos } from "@/lib/tipos";
+import { baixar, urlSegura } from "@/lib/baixar";
 import { extrairContatos, linkContato } from "@/lib/extrair";
-
-const LIMITE_BYTES = 1_500_000;
-
-function urlSegura(bruta: string) {
-  try {
-    const u = new URL(bruta);
-    if (!/^https?:$/.test(u.protocol)) return null;
-    const h = u.hostname;
-    // não deixa a rota virar porta para a rede interna
-    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^[\d.]+$/.test(h) || h.includes(":")) return null;
-    return u;
-  } catch {
-    return null;
-  }
-}
-
-async function baixar(url: string) {
-  const r = await fetch(url, {
-    redirect: "follow",
-    signal: AbortSignal.timeout(7000),
-    headers: {
-      "User-Agent": "Mozilla/5.0 (compatible; RadarDeNegocios/1.0)",
-      Accept: "text/html,application/xhtml+xml",
-      "Accept-Language": "pt-BR,pt;q=0.9",
-    },
-  });
-  if (!r.ok || !(r.headers.get("content-type") ?? "").includes("html")) return null;
-  const leitor = r.body?.getReader();
-  if (!leitor) return null;
-  const partes: Uint8Array[] = [];
-  let total = 0;
-  while (total < LIMITE_BYTES) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    partes.push(value);
-    total += value.length;
-  }
-  leitor.cancel().catch(() => {});
-  return { html: new TextDecoder().decode(Buffer.concat(partes)), final: r.url };
-}
 
 function juntar(a: Omit<Contatos, "status">, b: Omit<Contatos, "status">) {
   return {
@@ -58,8 +19,8 @@ async function enriquecer(site: string): Promise<Contatos> {
   if (!u) return { emails: [], whatsapps: [], status: "falhou" };
   // Instagram e Facebook não deixam ler a página sem login: o próprio link já é o contato
   const host = u.hostname.replace(/^www\./, "");
-  if (host.endsWith("instagram.com")) return { emails: [], whatsapps: [], instagram: u.toString(), status: "ok" };
-  if (host.endsWith("facebook.com")) return { emails: [], whatsapps: [], facebook: u.toString(), status: "ok" };
+  if (/(^|\.)instagram\.com$/.test(host)) return { emails: [], whatsapps: [], instagram: u.toString(), status: "ok" };
+  if (/(^|\.)facebook\.com$/.test(host)) return { emails: [], whatsapps: [], facebook: u.toString(), status: "ok" };
   try {
     const p = await baixar(u.toString());
     if (!p) return { emails: [], whatsapps: [], status: "falhou" };
