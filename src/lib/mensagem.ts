@@ -1,4 +1,4 @@
-import type { Negocio, Situacao } from "./tipos";
+import type { MotivoFraco, Negocio, Situacao } from "./tipos";
 import { pluralDe } from "./nichos";
 
 export const MODELO_PADRAO = `[Oi|Olá|Oi, como vai], tudo bem? [Vi|Encontrei|Achei] a {nome} no Google aqui {bairro}{avaliacao}.
@@ -30,6 +30,22 @@ const GANCHOS: Record<Situacao, string> = {
     "Dei uma olhada no site de vocês e acho que dá pra deixar ele mais moderno e trazendo mais contatos pelo WhatsApp.",
 };
 
+/** Para site fraco: diz o que dá para melhorar, sem falar mal do site de ninguém. */
+const GANCHOS_FRACO: Record<MotivoFraco, string> = {
+  sem_celular:
+    "Dei uma olhada no site de vocês e vi que ele não se ajusta bem ao celular, que é por onde a maioria dos clientes pesquisa hoje.",
+  sem_https:
+    "Dei uma olhada no site de vocês e vi que o navegador mostra o aviso de \"não seguro\" nele, o que pode afastar quem visita.",
+  antigo:
+    "Dei uma olhada no site de vocês e parece que ele não é atualizado há algum tempo. Dá pra deixar ele mais moderno e trazendo mais contatos pelo WhatsApp.",
+};
+
+function gancho(n: Negocio) {
+  const fraco = n.situacao === "tem_site" ? n.contatos?.fraco ?? [] : [];
+  const motivo = (["sem_celular", "sem_https", "antigo"] as const).find((m) => fraco.includes(m));
+  return motivo ? GANCHOS_FRACO[motivo] : GANCHOS[n.situacao];
+}
+
 /** Um número fixo por texto: o mesmo negócio recebe sempre a mesma versão, e negócios diferentes recebem versões diferentes. */
 function semente(t: string) {
   let h = 2166136261;
@@ -59,7 +75,7 @@ export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO
     .replaceAll("{nome}", n.nome)
     .replaceAll("{bairro}", n.bairro ? `em ${n.bairro}` : "na região")
     .replaceAll("{avaliacao}", avaliacao)
-    .replaceAll("{gancho}", GANCHOS[n.situacao])
+    .replaceAll("{gancho}", gancho(n))
     .replaceAll("{nicho}", pluralDe(nicho))
     .replaceAll("{previa}", previa)
     .replace(/\n{3,}/g, "\n\n")

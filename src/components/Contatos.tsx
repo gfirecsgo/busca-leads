@@ -51,8 +51,6 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
       {c?.tiktok && <Chip href={c.tiktok}>TikTok {usuario(c.tiktok)}</Chip>}
       {c?.linkedin && <Chip href={c.linkedin} cor="text-[#6fb3ff]">LinkedIn</Chip>}
       {c?.youtube && <Chip href={c.youtube} cor="text-[#ff7b7b]">YouTube</Chip>}
-      {c?.status === "pendente" && <span className="animate-pulse text-texto/45">lendo o site…</span>}
-      {c?.status === "falhou" && <span className="text-texto/45">não deu para ler o site</span>}
       {!c?.instagram && c?.status !== "pendente" && (
         <Chip href={buscaInsta} titulo="Procurar o Instagram no Google">
           Procurar Instagram
