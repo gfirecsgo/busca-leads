@@ -46,3 +46,14 @@ describe("linkWhatsApp", () => {
     expect(linkWhatsApp("5527998123344", "Oi, tudo bem?")).toBe("https://wa.me/5527998123344?text=Oi%2C%20tudo%20bem%3F");
   });
 });
+
+describe("prévia na mensagem", () => {
+  it("põe o link quando a prévia está publicada", () => {
+    expect(montarMensagem(base, "Clínica veterinária", undefined, "https://x.app/p/abc")).toContain(
+      "Fiz um rascunho rápido de como ficaria o site da Clínica Patas: https://x.app/p/abc",
+    );
+  });
+  it("sem link, só oferece mandar um modelo", () => {
+    expect(montarMensagem(base, "Clínica veterinária")).toContain("Posso te mandar um modelo de como ficaria o site da Clínica Patas?");
+  });
+});
