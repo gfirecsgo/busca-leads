@@ -45,6 +45,13 @@ export function whatsComDdi(s: string) {
   return d.startsWith("55") && d.length >= 12 ? d : `55${d}`;
 }
 
+/** Tira só o usuário, venha ele como link, @usuario ou usuario. */
+export function usuarioInstagram(s: unknown) {
+  if (typeof s !== "string") return undefined;
+  const u = s.trim().replace(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  return /^(?=.*[A-Za-z0-9_])[A-Za-z0-9_.]{1,30}$/.test(u) ? u : undefined;
+}
+
 export function montarDadosPrevia(n: Negocio, nicho: string, de?: Remetente | null): DadosPrevia {
   const whats = n.whatsapp ?? n.contatos?.whatsapps[0];
   const d: DadosPrevia = { n: n.nome, c: nicho };
@@ -54,7 +61,8 @@ export function montarDadosPrevia(n: Negocio, nicho: string, de?: Remetente | nu
     d.r = n.nota;
     d.a = n.avaliacoes;
   }
-  if (n.contatos?.instagram) d.i = n.contatos.instagram;
+  const insta = usuarioInstagram(n.contatos?.instagram);
+  if (insta) d.i = insta;
   if (de?.nome.trim()) d.dn = de.nome.trim();
   if (de?.whatsapp && whatsComDdi(de.whatsapp)) d.dw = whatsComDdi(de.whatsapp);
   return d;
@@ -62,11 +70,40 @@ export function montarDadosPrevia(n: Negocio, nicho: string, de?: Remetente | nu
 
 export const codificar = (d: DadosPrevia) => b64url.de(JSON.stringify(d));
 
+/** Texto curto, de uma linha, sem links nem caracteres invisíveis. */
+function texto(v: unknown, max: number) {
+  if (typeof v !== "string") return undefined;
+  const limpo = v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!limpo || /:\/\/|www\./i.test(limpo)) return undefined;
+  return limpo.length > max ? `${limpo.slice(0, max - 1).trim()}…` : limpo;
+}
+
+const numeroBr = (v: unknown) => (typeof v === "string" && /^55\d{10,11}$/.test(v) ? v : undefined);
+
+/** O link é público e qualquer um pode montar um: só passa o que o app teria escrito. */
 export function decodificar(codigo: string): DadosPrevia | null {
+  if (codigo.length > 3000) return null;
   try {
     const d = JSON.parse(b64url.para(codigo));
-    if (typeof d?.n !== "string" || typeof d?.c !== "string" || !d.n.trim()) return null;
-    return d;
+    const n = texto(d?.n, 120);
+    const nicho = NICHOS.find((x) => x.nome === d?.c);
+    if (!n || !nicho) return null;
+    const limpo: DadosPrevia = { n, c: nicho.nome };
+    const b = texto(d.b, 80);
+    if (b) limpo.b = b;
+    const w = numeroBr(d.w);
+    if (w) limpo.w = w;
+    if (typeof d.r === "number" && d.r >= 1 && d.r <= 5 && Number.isInteger(d.a) && d.a > 0) {
+      limpo.r = d.r;
+      limpo.a = d.a;
+    }
+    const i = usuarioInstagram(d.i);
+    if (i) limpo.i = i;
+    const dn = texto(d.dn, 60);
+    if (dn) limpo.dn = dn;
+    const dw = numeroBr(d.dw);
+    if (dw) limpo.dw = dw;
+    return limpo;
   } catch {
     return null;
   }
