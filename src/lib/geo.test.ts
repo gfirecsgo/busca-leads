@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { distanciaKm, quadradoEmVolta, raioValido, rotuloRaio } from "./geo";
 
-const canaa = { lat: -20.3637, lng: -40.3829 };
+const canaa = { lat: -20.3574, lng: -40.4376 }; // Canaã, Viana - ES
 
 describe("distanciaKm", () => {
   it("é zero no mesmo ponto", () => {
