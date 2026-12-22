@@ -8,9 +8,10 @@ Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo W
 4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
 
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios no computador" width="72%">
-  <img src="docs/previa-celular.png" alt="Radar de Negócios no celular" width="24%">
+  <img src="docs/previa.png" alt="Radar de Negócios no computador" width="100%">
 </p>
+
+Funciona no computador e no celular: no celular, o radar fica em cima e a lista embaixo.
 
 > **Projeto aberto e em construção.** A busca real no Google e a leitura dos sites já foram testadas com uma chave de verdade (20 barbearias num bairro de Vitória-ES, 13 sem site próprio). Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
 
