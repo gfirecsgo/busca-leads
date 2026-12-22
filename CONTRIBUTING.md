@@ -6,7 +6,7 @@ O Radar de Negócios é aberto e feito pela comunidade. Toda ajuda conta: corrig
 
 - Procure nas [issues](../../issues) se alguém já está cuidando do assunto.
 - Para uma mudança grande, abra uma issue primeiro e conte a ideia. Assim ninguém faz trabalho em dobro.
-- Itens do Roadmap marcados como "bom para começar" são os mais simples.
+- Itens do Roadmap marcados com 🌱 são os mais simples.
 
 ## Passo a passo
 

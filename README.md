@@ -2,20 +2,41 @@
 
 Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
-1. **Busque um nicho num bairro.** Escolha o raio (500 m, 1, 2 ou 5 km; o padrão é 1 km). Cada busca traz até 20 negócios do Google Maps dentro do raio, na lista e no radar.
-2. **Veja quem não tem site.** Sem site, só Instagram, só Facebook, só WhatsApp ou site provisório (Linktree, Google Sites, Wix grátis…) vêm primeiro. O app também diz se o telefone é celular ou fixo.
-3. **Veja todos os contatos.** Telefone, e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
-4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
-
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios no computador" width="100%">
+  <img src="docs/previa.png" alt="Radar de Negócios no computador: resultados com cores e o radar com os pinos" width="100%">
 </p>
 
-Funciona no computador e no celular: no celular, o radar fica em cima e a lista embaixo.
+## O que o app faz
 
-> **Projeto aberto e em construção.** A busca real no Google e a leitura dos sites já foram testadas com uma chave de verdade (20 barbearias num bairro de Vitória-ES, 13 sem site próprio). Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
+- **Busca por nicho e bairro, com raio.** Você escolhe o nicho, o bairro e o raio (500 m, 1, 2 ou 5 km). Cada busca traz até 20 negócios do Google Maps dentro do círculo.
+- **Cores por situação do site.** Verde é quem não tem site (ou só tem Instagram, Facebook ou WhatsApp). Laranja é quem tem site fraco: não se ajusta ao celular, não tem cadeado (https), está parado há anos ou é uma página provisória, e o motivo aparece na linha. Vermelho é quem já tem um site que parece bom. As cores também aparecem nos pinos do radar.
+- **Todos os contatos.** Telefone (celular ou fixo), e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
+- **Marcar e salvar.** Uma caixa em cada negócio, atalhos para marcar os sem site, e o botão "Salvar marcados" leva os escolhidos para a Minha lista.
+- **Mensagem pronta no WhatsApp.** O texto muda conforme o caso (sem site, só Instagram, site fraco…) e tem variações, para não sair tudo igual. Dá para editar o modelo dentro do app.
+- **Limite diário de mensagens.** O padrão é 20 por dia, e você pode mudar. Mandar muitas mensagens para quem não te conhece pode fazer o WhatsApp bloquear o número.
+- **Prévia de site para o cliente.** Um link com uma página simples do negócio, avisando que é uma proposta, para mandar junto com a mensagem.
+- **Minha lista com status e retorno.** Novo, mensagem enviada, respondeu, fechado, descartado e "não quer contato". Quem não respondeu em 3 dias aparece em "Retornar", com uma segunda mensagem educada.
+- **Bairros varridos.** Cada busca fica no mapa com o seu círculo, e o app avisa antes de repetir a mesma área e gastar a cota.
+- **Desempenho.** Quantos você chamou, quantos responderam e quantos fecharam, por nicho e por bairro.
+- **Planilha e nuvem.** A lista pode ser baixada em planilha para o Excel e, se você quiser, guardada na nuvem (Supabase), com login por e-mail.
 
-Sem chave do Google, o app roda em **modo demonstração**, com negócios de exemplo.
+Funciona no computador e no celular. Sem chave do Google, o app roda em **modo demonstração**, com negócios de exemplo.
+
+## O que já foi testado de verdade
+
+Testado com uma chave real do Google, no computador do mantenedor, no plano grátis e com cotas diárias baixas:
+
+- [x] Busca real no Google Maps com raio: barbearias num bairro de Vitória-ES (20 resultados, 13 sem site próprio) e clínicas veterinárias num bairro de Viana-ES (raio de 2 km).
+- [x] Leitura dos contatos nos sites reais desses negócios. Alguns sites não deixam ler, e o app mostra "site não verificado".
+- [x] Prévia de site publicada na Netlify com `SO_PREVIA=1`: só as prévias abrem, a busca fica fechada e a página não aparece em buscadores.
+- [x] Login por e-mail na lista na nuvem (Supabase), com acesso só para o e-mail dono.
+- [x] Proteção das rotas da API: pedidos de outros sites recebem 403.
+- [x] Atalho no Windows, que liga o app e abre o navegador.
+- [x] 91 testes automáticos passando (`npm test`), com lint, tipos e build a cada pull request.
+
+Ainda não testado com dados reais: a gravação de um contato na nuvem, a planilha aberta no Excel, o limite diário em uso, as cores de site fraco em sites reais e o lembrete de retorno depois de 3 dias. Se você testar, conte numa issue.
+
+> **Projeto aberto e em construção.** Quer ajudar? Veja o [Roadmap](#roadmap) e o guia [Como contribuir](CONTRIBUTING.md).
 
 ## Rodar no computador
 
@@ -81,39 +102,42 @@ Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
 
 ## Roadmap
 
-O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está começando.
+Itens com 🌱 são bons para quem está começando.
 
-**Deixar pronto para uso de verdade**
-- [x] Testar a busca real com uma chave do Google
-- [ ] Ajustar a classificação de site e telefone com mais buscas reais
+**Deixar mais confiável**
+- [ ] Confirmar com uso real a gravação na nuvem, a planilha no Excel, o limite diário e o retorno
+- [ ] Ajustar a classificação de site (sem site, fraco, bom) e de telefone com mais buscas reais
 - [ ] Testar a leitura de contatos em sites reais de vários nichos
-- [x] Publicar as prévias de site (Netlify, com `SO_PREVIA=1`)
-- [ ] Limitar o uso das rotas da API (por exemplo, buscas por hora por pessoa), para quem publicar não pagar a conta do Google de estranhos
-- [x] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio
-
-**Novidades**
-- [x] "Minha lista" na nuvem (Supabase) com login por e-mail
-- [ ] Usar a lista no celular (precisa publicar o app com login)
-- [ ] Mais de 20 resultados por busca, com a próxima página do Google
-- [x] Prévia de site para mandar ao cliente
-- [ ] 🌱 Exportar a lista para planilha (CSV)
-- [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
-- [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
-- [ ] Avisar quando um negócio já foi contatado em outra busca
-- [x] Mapa dos bairros já varridos, com aviso antes de repetir uma busca
-- [x] Lista de "não contatar", para respeitar quem pedir para não receber mensagens
-- [x] Lembrete de retorno para quem não respondeu, com segunda mensagem pronta
-
-**Qualidade**
-- [x] Testes automáticos para `classificar.ts`, `extrair.ts` e `mensagem.ts` (`npm test`)
+- [ ] Limitar o número de buscas por hora, para quem publicar o app não pagar a conta do Google de estranhos
 - [ ] 🌱 Testes para as rotas da API, com respostas do Google simuladas
 - [ ] Acessibilidade: navegação pelo teclado e leitor de tela na lista e no mapa
+
+**Novidades**
+- [ ] Usar a lista no celular (precisa publicar o app com login)
+- [ ] Mais de 20 resultados por busca, com a próxima página do Google
+- [ ] Avisar quando um negócio já foi contatado em outra busca
+- [ ] Mais sinais de site fraco, como site lento ou sem botão de WhatsApp
+- [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail
+- [ ] 🌱 Mais nichos e uma mensagem própria para cada nicho
+- [ ] 🌱 Atalho para abrir o app no macOS e no Linux
+
+**Já feito**
+- [x] Busca real com raio e classificação de quem não tem site
+- [x] Cores por situação do site (sem site, fraco, bom) e seleção para salvar
+- [x] Prévia de site publicada na Netlify
+- [x] Minha lista na nuvem (Supabase), com login por e-mail
+- [x] Lembrete de retorno e lista de "não quer contato"
+- [x] Mapa dos bairros já varridos, com aviso antes de repetir a busca
+- [x] Planilha para o Excel, limite diário e mensagens com variações
+- [x] Painel de desempenho por nicho e bairro
+- [x] Atalho no Windows
+- [x] Revisão de segurança: API só no computador, leitura de sites sem acesso à rede interna, regras no banco
 
 Tem outra ideia? [Abra uma issue](../../issues/new/choose).
 
 ## Como contribuir
 
-Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do Roadmap e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos, testes e build).
+Toda ajuda é bem-vinda: código, textos, ideias ou testes. Leia o [guia de contribuição](CONTRIBUTING.md), escolha um item do [Roadmap](#roadmap) e abra um pull request. Cada pull request passa por uma checagem automática (lint, tipos, testes e build).
 
 ## Licença
 
