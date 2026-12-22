@@ -1,0 +1,51 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import type { Lead, Negocio, StatusLead } from "./tipos";
+
+const CHAVE = "busca-leads:lista";
+
+export function useMinhaLista() {
+  const [lista, setLista] = useState<Lead[]>([]);
+
+  useEffect(() => {
+    try {
+      const salvo = localStorage.getItem(CHAVE);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega uma vez do navegador
+      if (salvo) setLista(JSON.parse(salvo));
+    } catch {}
+  }, []);
+
+  const gravar = useCallback((fn: (l: Lead[]) => Lead[]) => {
+    setLista((atual) => {
+      const nova = fn(atual);
+      localStorage.setItem(CHAVE, JSON.stringify(nova));
+      return nova;
+    });
+  }, []);
+
+  const salvar = useCallback(
+    (negocios: Negocio[], nicho: string, regiao: string, status: StatusLead = "novo") =>
+      gravar((l) => {
+        const ids = new Map(l.map((x) => [x.id, x]));
+        for (const n of negocios) {
+          const ja = ids.get(n.id);
+          if (ja) {
+            if (status !== "novo" && ja.status === "novo") ids.set(n.id, { ...ja, status });
+          } else {
+            ids.set(n.id, { ...n, nicho, regiao, status, salvoEm: new Date().toISOString() });
+          }
+        }
+        return [...ids.values()];
+      }),
+    [gravar],
+  );
+
+  const mudarStatus = useCallback(
+    (id: string, status: StatusLead) => gravar((l) => l.map((x) => (x.id === id ? { ...x, status } : x))),
+    [gravar],
+  );
+
+  const remover = useCallback((id: string) => gravar((l) => l.filter((x) => x.id !== id)), [gravar]);
+
+  return { lista, salvar, mudarStatus, remover };
+}

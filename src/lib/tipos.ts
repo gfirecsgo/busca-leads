@@ -1,0 +1,48 @@
+export type Situacao =
+  | "sem_site"
+  | "so_instagram"
+  | "so_facebook"
+  | "so_whatsapp"
+  | "provisorio"
+  | "tem_site";
+
+export type TipoTelefone = "celular" | "fixo" | "outro" | "nenhum";
+
+export type Contatos = {
+  emails: string[];
+  whatsapps: string[]; // só dígitos, com 55
+  instagram?: string;
+  facebook?: string;
+  tiktok?: string;
+  linkedin?: string;
+  youtube?: string;
+  status: "pendente" | "ok" | "falhou" | "sem_site";
+};
+
+export type Negocio = {
+  id: string;
+  nome: string;
+  endereco: string;
+  bairro: string;
+  lat: number;
+  lng: number;
+  telefone: string | null;
+  tipoTelefone: TipoTelefone;
+  whatsapp: string | null; // só dígitos, com 55
+  site: string | null;
+  situacao: Situacao;
+  nota: number | null;
+  avaliacoes: number;
+  googleUrl: string | null;
+  contatos?: Contatos;
+};
+
+export type StatusLead = "novo" | "enviado" | "respondeu" | "fechado" | "descartado";
+
+export type Lead = Negocio & {
+  nicho: string;
+  regiao: string;
+  status: StatusLead;
+  salvoEm: string;
+  nota_interna?: string;
+};

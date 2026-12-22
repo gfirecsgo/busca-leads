@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Busca Leads
 
-## Getting Started
+Ache negócios locais sem site, bairro por bairro, e mande a mensagem pronta pelo WhatsApp.
 
-First, run the development server:
+1. **Busque um nicho num bairro.** Cada busca traz até 20 negócios do Google Maps, na lista e no mapa.
+2. **Veja quem não tem site.** Sem site, só Instagram, só Facebook, só WhatsApp ou site provisório (Linktree, Google Sites, Wix grátis…) vêm primeiro. O app também diz se o telefone é celular ou fixo.
+3. **Veja todos os contatos.** Telefone, e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
+4. **Mande a mensagem.** Ela sai escrita para cada negócio e muda conforme o caso. Um toque abre o WhatsApp, e o negócio entra em "Minha lista", com status (enviado, respondeu, fechado…).
+
+![Busca Leads](docs/previa.png)
+
+Sem chave do Google, o app roda em **modo demonstração**, com negócios de exemplo.
+
+## Rodar no computador
+
+Precisa do [Node.js](https://nodejs.org) 22 ou mais novo.
 
 ```bash
+npm install
+cp .env.example .env.local   # e cole a sua chave nele
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pegar a chave do Google
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Entre em [console.cloud.google.com](https://console.cloud.google.com) e crie um projeto.
+2. Vincule uma conta de faturamento (o Google pede cartão, mas tem uma cota grátis por mês). Crie também um alerta de orçamento.
+3. Em **APIs e serviços > Biblioteca**, ative **Places API (New)** e **Maps JavaScript API**.
+4. Em **APIs e serviços > Credenciais**, crie uma **Chave de API** e, em "Restrições de API", deixe só essas duas marcadas.
+5. Cole a chave em `GOOGLE_MAPS_API_KEY` e em `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`.
 
-## Learn More
+## Publicar na Vercel
 
-To learn more about Next.js, take a look at the following resources:
+Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as duas variáveis acima em **Settings > Environment Variables**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Como funciona
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `src/app/api/buscar` chama a busca de texto da Places API (New) e classifica cada negócio.
+- `src/app/api/enriquecer` abre o site de cada negócio (e a página de contato) e extrai e-mails, WhatsApp e redes sociais.
+- `src/lib/mensagem.ts` monta a mensagem. Ela também pode ser editada dentro do app.
+- "Minha lista" fica salva no navegador (localStorage).
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Feito com Next.js, Tailwind e `@vis.gl/react-google-maps`.
