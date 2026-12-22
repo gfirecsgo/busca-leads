@@ -4,7 +4,7 @@ import Mapa from "./Mapa";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
 import { MODELO_PADRAO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
-import { useMinhaLista } from "@/lib/lista";
+import { entrarPorEmail, sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
 import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
@@ -37,7 +37,7 @@ export default function RadarNegocios() {
   const [modelo, setModelo] = useState(() =>
     typeof window === "undefined" ? MODELO_PADRAO : localStorage.getItem(CHAVE_MODELO) ?? localStorage.getItem(CHAVE_MODELO_ANTIGA) ?? MODELO_PADRAO,
   );
-  const { lista, salvar, mudarStatus, remover } = useMinhaLista();
+  const { lista, salvar, mudarStatus, remover, nuvem } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
 
   async function buscar(e: React.FormEvent) {
@@ -105,7 +105,7 @@ export default function RadarNegocios() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-8 sm:pt-12">
-      <header className="flex items-center gap-4">
+      <header className="flex flex-wrap items-center gap-4">
         <Logo />
         <div>
           <h1 className="font-display text-[1.75rem] font-semibold leading-none tracking-tight text-texto sm:text-[2.25rem]">
@@ -113,6 +113,7 @@ export default function RadarNegocios() {
           </h1>
           <p className="mt-1.5 text-[15px] text-texto/60">Encontre no seu bairro quem ainda não tem site.</p>
         </div>
+        <Nuvem {...nuvem} />
       </header>
 
       <form
@@ -376,6 +377,84 @@ function MinhaLista({
         ))}
       </ul>
     </section>
+  );
+}
+
+function Nuvem({ estado, email }: { estado: EstadoNuvem; email: string | null }) {
+  const [aberto, setAberto] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [enviado, setEnviado] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
+  if (estado === "desligada") return null;
+
+  if (estado !== "fora") {
+    const tom = estado === "ok" || estado === "sincronizando" ? "text-fosforo" : "text-ambar";
+    const texto = {
+      ok: "Lista salva na nuvem",
+      sincronizando: "Juntando a lista com a nuvem…",
+      erro: "Sem conexão com a nuvem. A lista continua salva aqui.",
+      sem_permissao: "Este e-mail não tem acesso à lista na nuvem.",
+    }[estado];
+    return (
+      <div className="ml-auto flex items-center gap-3 text-sm">
+        <span className={`flex items-center gap-2 ${tom}`}>
+          <span className={`size-2 rounded-full bg-current ${estado === "sincronizando" ? "motion-safe:animate-pulse" : ""}`} />
+          {texto}
+        </span>
+        <span className="hidden text-texto/45 sm:inline">{email}</span>
+        <button onClick={() => sair()} className="text-texto/60 underline-offset-4 hover:text-texto hover:underline">
+          Sair
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative ml-auto">
+      <button
+        onClick={() => setAberto((a) => !a)}
+        className="rounded-full border border-linha px-4 py-2 text-sm text-texto/80 transition hover:border-fosforo/50 hover:text-texto"
+      >
+        Salvar a lista na nuvem
+      </button>
+      {aberto && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setFalha(null);
+            try {
+              await entrarPorEmail(texto.trim());
+              setEnviado(true);
+            } catch (err) {
+              setFalha((err as Error).message);
+            }
+          }}
+          className="absolute right-0 z-20 mt-2 w-80 rounded-2xl border border-linha bg-painel p-4 shadow-2xl"
+        >
+          {enviado ? (
+            <p className="text-sm text-texto/80">
+              Mandei um link para <b>{texto}</b>. Abra o e-mail neste computador e clique no link para entrar.
+            </p>
+          ) : (
+            <>
+              <label className="block text-sm text-texto/70" htmlFor="email-nuvem">
+                Seu e-mail. Você recebe um link para entrar, sem senha.
+              </label>
+              <input
+                id="email-nuvem"
+                type="email"
+                required
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-linha bg-fundo px-3 py-2.5 text-base outline-none focus:border-fosforo/60"
+              />
+              {falha && <p className="mt-2 text-sm text-ambar">{falha}</p>}
+              <button className="mt-3 w-full rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Mandar o link</button>
+            </>
+          )}
+        </form>
+      )}
+    </div>
   );
 }
 

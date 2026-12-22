@@ -42,6 +42,15 @@ Abra http://localhost:3000.
 
 Para usar só no seu computador, rode `npx next dev -p 3000 -H localhost`: assim ninguém na sua rede usa a sua cota.
 
+## Lista na nuvem (opcional)
+
+Sem isso, a Minha lista fica só no navegador. Para guardar na nuvem e não perder ao limpar o navegador:
+
+1. Crie um projeto grátis em [supabase.com](https://supabase.com).
+2. No **SQL Editor**, rode o arquivo [`supabase/lista.sql`](supabase/lista.sql), com o seu e-mail na última linha. Só esse e-mail consegue ler e gravar a lista.
+3. Em **Project Settings > API**, copie a URL e a chave publicável para `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`.
+4. No app, clique em **Salvar a lista na nuvem** e entre pelo link que chega no e-mail. A lista que já estava no navegador sobe sozinha.
+
 ## Publicar na Vercel
 
 Importe o repositório em [vercel.com/new](https://vercel.com/new) e adicione as duas variáveis acima em **Settings > Environment Variables**.
@@ -68,7 +77,8 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [ ] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio (hoje só olha o nome)
 
 **Novidades**
-- [ ] "Minha lista" na nuvem (Supabase) com login, para usar no celular e no computador
+- [x] "Minha lista" na nuvem (Supabase) com login por e-mail
+- [ ] Usar a lista no celular (precisa publicar o app com login)
 - [ ] Mais de 20 resultados por busca, com a próxima página do Google
 - [ ] 🌱 Exportar a lista para planilha (CSV)
 - [ ] 🌱 Botão "Copiar mensagem" e mensagem por e-mail

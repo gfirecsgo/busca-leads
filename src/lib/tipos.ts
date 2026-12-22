@@ -44,5 +44,7 @@ export type Lead = Negocio & {
   regiao: string;
   status: StatusLead;
   salvoEm: string;
+  /** última mudança, para juntar a lista do navegador com a da nuvem */
+  atualizadoEm?: string;
   nota_interna?: string;
 };
