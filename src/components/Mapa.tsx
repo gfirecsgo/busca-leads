@@ -46,7 +46,7 @@ function Esboco({ negocios, selecionado, onSelecionar }: Props) {
   const lats = negocios.map((n) => n.lat);
   const lngs = negocios.map((n) => n.lng);
   const [a, b, c, d] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
-  const px = (v: number, lo: number, hi: number) => (hi === lo ? 50 : 10 + ((v - lo) / (hi - lo)) * 80);
+  const px = (v: number, lo: number, hi: number) => (hi === lo ? 50 : 12 + ((v - lo) / (hi - lo)) * 72);
   return (
     <div className="relative h-full w-full bg-[radial-gradient(#ffffff10_1px,transparent_1px)] [background-size:18px_18px]">
       {negocios.map((n, i) => (
@@ -59,7 +59,7 @@ function Esboco({ negocios, selecionado, onSelecionar }: Props) {
           <Pino n={n} i={i} ativo={n.id === selecionado} />
         </button>
       ))}
-      <p className="absolute bottom-2 left-3 text-[11px] text-white/35">Mapa ilustrativo: falta a chave do Google</p>
+      <p className="absolute right-3 top-2 text-[11px] text-white/35">Mapa ilustrativo: falta a chave do Google</p>
     </div>
   );
 }
