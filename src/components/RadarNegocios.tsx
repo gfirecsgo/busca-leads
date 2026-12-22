@@ -31,6 +31,13 @@ const CHAVE_REMETENTE = "radar-negocios:remetente";
 const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
 const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
 
+/** "Failed to fetch" (e parecidos) quer dizer que o app não respondeu: quase sempre a janela do servidor foi fechada. */
+function textoDoErro(e: unknown) {
+  if (e instanceof TypeError || /failed to fetch|networkerror|load failed|fetch failed/i.test(String((e as Error)?.message)))
+    return "O app não respondeu. Ele pode ter sido desligado. Abra de novo pelo atalho Radar de Negócios, na Área de Trabalho, e tente a busca outra vez.";
+  return (e as Error)?.message || "Não deu certo. Tente de novo.";
+}
+
 export default function RadarNegocios() {
   const [nicho, setNicho] = useState(NICHOS[0].nome);
   const [regiao, setRegiao] = useState("");
@@ -107,7 +114,7 @@ export default function RadarNegocios() {
       setAba("resultados");
       setSelecionado(null);
     } catch (e) {
-      setErro((e as Error).message);
+      setErro(textoDoErro(e));
     } finally {
       setCarregando(false);
     }
