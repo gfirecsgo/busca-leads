@@ -57,11 +57,13 @@ Na nuvem vão só o place ID e o que é seu: nicho, status, datas, anotações e
 
 O botão **Prévia** monta uma página simples com o nome, o nicho e o bairro do negócio, a nota do Google e o botão de WhatsApp dele. No topo, ela avisa que é uma proposta, não o site oficial, e tem um botão para o cliente falar com você. Nada fica guardado em servidor: tudo vai dentro do próprio link (`/p/...`). A página não aparece em buscadores e não inventa preços, avaliações ou serviços.
 
-Para o cliente abrir no celular, publique o app (veja abaixo) com `SO_PREVIA=1`: assim o endereço público só mostra as prévias, e a busca com a sua chave continua só no seu computador. Depois coloque esse endereço em `NEXT_PUBLIC_PREVIA_URL` no `.env.local`, e a mensagem do WhatsApp já leva o link.
+Para o cliente abrir no celular, publique as prévias (veja abaixo) com `SO_PREVIA=1`: assim o endereço público só mostra as prévias, e a busca com a sua chave continua só no seu computador. Depois coloque esse endereço em `NEXT_PUBLIC_PREVIA_URL` no `.env.local`, e a mensagem do WhatsApp já leva o link.
 
-## Publicar na Vercel
+## Publicar as prévias
 
-Importe o repositório em [vercel.com/new](https://vercel.com/new). Para publicar só as prévias, adicione `SO_PREVIA=1` em **Settings > Environment Variables** e não coloque a chave do Google. Para publicar o app inteiro, adicione as chaves, mas antes proteja as rotas da API (veja o Roadmap).
+Use uma hospedagem cujo plano grátis permita uso comercial, porque a prévia serve para vender sites. A Netlify permite; o plano grátis (Hobby) da Vercel é só para uso pessoal ou não comercial.
+
+Na Netlify, crie o projeto a partir do repositório e adicione `SO_PREVIA=1` em **Project configuration > Environment variables**. Não coloque a chave do Google lá. Para publicar o app inteiro, proteja antes as rotas da API (veja o Roadmap).
 
 ## Como funciona
 
@@ -81,7 +83,7 @@ O que falta, mais ou menos em ordem. Itens com 🌱 são bons para quem está co
 - [x] Testar a busca real com uma chave do Google
 - [ ] Ajustar a classificação de site e telefone com mais buscas reais
 - [ ] Testar a leitura de contatos em sites reais de vários nichos
-- [ ] Publicar uma versão na Vercel
+- [x] Publicar as prévias de site (Netlify, com `SO_PREVIA=1`)
 - [ ] Limitar o uso das rotas da API (por exemplo, buscas por hora por pessoa), para quem publicar não pagar a conta do Google de estranhos
 - [ ] Na leitura de sites, bloquear endereços internos também depois de resolver o domínio (hoje só olha o nome)
 
