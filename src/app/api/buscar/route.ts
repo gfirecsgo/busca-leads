@@ -17,7 +17,7 @@ const CAMPOS = [
   "places.businessStatus",
 ].join(",");
 
-type Componente = { longText: string; types: string[] };
+type Componente = { longText?: string; types?: string[] };
 type Lugar = {
   id: string;
   displayName?: { text: string };
@@ -34,7 +34,7 @@ type Lugar = {
 };
 
 function bairroDe(c: Componente[] = []) {
-  const achar = (t: string) => c.find((x) => x.types.includes(t))?.longText;
+  const achar = (t: string) => c.find((x) => x.types?.includes(t))?.longText;
   return (
     achar("sublocality_level_1") ?? achar("sublocality") ?? achar("neighborhood") ?? achar("administrative_area_level_2") ?? ""
   );
