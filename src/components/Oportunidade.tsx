@@ -34,7 +34,10 @@ export type AcoesDiagnostico = {
   bloqueado: boolean;
 };
 
-export default function Detalhes({ n, nicho, diagnostico: d }: { n: Negocio; nicho: string; diagnostico: AcoesDiagnostico }) {
+/** `solto`: dentro da carta, sem caixa em volta e numa coluna só. */
+export default function Detalhes({
+  n, nicho, diagnostico: d, solto = false,
+}: { n: Negocio; nicho: string; diagnostico: AcoesDiagnostico; solto?: boolean }) {
   const o = oportunidade(n, nicho);
   const [copia, setCopia] = useState<"ok" | "falhou" | null>(null);
   const copiar = async () => {
@@ -48,8 +51,8 @@ export default function Detalhes({ n, nicho, diagnostico: d }: { n: Negocio; nic
   };
   const ajustes = o.motivos.filter((m) => m.parte === "ajuste");
   return (
-    <div className="basis-full rounded-xl border border-linha bg-fundo/60 p-4 text-sm" onClick={(e) => e.stopPropagation()}>
-      <div className="grid gap-5 sm:grid-cols-2">
+    <div className={solto ? "text-sm" : "basis-full rounded-xl border border-linha bg-fundo/60 p-4 text-sm"} onClick={(e) => e.stopPropagation()}>
+      <div className={`grid gap-5 ${solto ? "" : "sm:grid-cols-2"}`}>
         <Grupo titulo="Necessidade" total={o.necessidade} motivos={o.motivos.filter((m) => m.parte === "necessidade")} vazio="nada medido ainda" />
         <Grupo titulo="Contato e chance de fechar" total={o.contato} motivos={o.motivos.filter((m) => m.parte === "contato")} vazio="nenhum sinal encontrado" />
       </div>
@@ -108,7 +111,7 @@ const botao =
   "rounded-full border border-linha bg-painel px-4 py-2 text-sm text-texto/85 transition hover:bg-painel-claro disabled:opacity-40";
 
 const Pontos = ({ v }: { v: number }) => (
-  <b className="mr-1.5 inline-block w-8 text-right font-semibold tabular-nums text-texto">{comSinal(v)}</b>
+  <b className="mr-1.5 inline-block w-8 shrink-0 text-right font-semibold tabular-nums text-texto">{comSinal(v)}</b>
 );
 
 function Grupo({ titulo, total, motivos, vazio }: { titulo: string; total: number; motivos: Motivo[]; vazio: string }) {

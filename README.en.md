@@ -16,6 +16,8 @@ The app's interface is in Brazilian Portuguese, and it is built for Brazil (phon
 - **Colours by website status.** Green means no website (or only Instagram, Facebook or WhatsApp). Orange means a weak website: it does not fit phone screens, has no padlock (https), has not been updated in years, or is a temporary page, and the reason is shown on the row. Red means the business already has a website that looks good. The colours also show on the radar pins.
 - **Every contact.** Phone (mobile or landline), emails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn and YouTube, read from the business's website and its contact page.
 - **Tick and save.** A checkbox on each business, shortcuts to tick the ones without a website, and a "Save ticked" button that moves the chosen ones to "My list" (Minha lista).
+- **Business card with the map in view.** Click a business, on the list or on the map, to open a card with contacts, score, status, message and diagnosis. The map stays on screen, and the arrows go to the next one.
+- **Search summary.** How many are hot, how many have no website, how many have WhatsApp or email, and the average score.
 - **Opportunity score, explained.** From 0 to 100, with the reason for every point: how much the business is missing online and whether you can reach it. Whatever could not be measured shows as "não verificado" (not checked) and lowers the confidence, not the score. You can sort by it.
 - **Ready-made WhatsApp message.** The text changes with each case (no website, Instagram only, weak website…) and has variations, so not every message is the same. You can edit the template inside the app.
 - **Daily message limit.** The default is 20 a day, and you can change it. Sending many messages to people who don't know you can get your WhatsApp number blocked.
@@ -38,9 +40,9 @@ Tested with a real Google key, on the maintainer's computer, on the free tier an
 - [x] Email login to the cloud list (Supabase), with access only for the owner's email.
 - [x] Protection of the API routes: requests from other websites get a 403.
 - [x] Windows shortcut that starts the app and opens the browser.
-- [x] 113 automated tests passing (`npm test`), with lint, types and build on every pull request.
+- [x] 115 automated tests passing (`npm test`), with lint, types and build on every pull request.
 
-Tested only in demo mode, on a computer and at phone screen size: the opportunity score, sorting by score, the diagnosis and the message that carries both links. The points are a first guess: they have not been compared with real replies and deals yet.
+Tested only in demo mode, on a computer and at phone screen size: the business card, the search summary, the opportunity score, sorting by score, the diagnosis and the message that carries both links. The points are a first guess: they have not been compared with real replies and deals yet.
 
 Not yet tested with real data: saving a contact to the cloud, opening the spreadsheet in Excel, the daily limit in use, the weak-website colours on real websites, and the follow-up after 3 days. If you test any of these, tell us in an issue.
 

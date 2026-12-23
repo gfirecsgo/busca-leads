@@ -10,7 +10,8 @@ import { MODELO_DIAGNOSTICO, MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montar
 import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
 import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
 import { linkDiagnostico, montarDadosDiagnostico } from "@/lib/diagnostico";
-import { compararPorNota, oportunidade, semDadosDoGoogle } from "@/lib/oportunidade";
+import { compararPorNota, oportunidade, resumo, semDadosDoGoogle } from "@/lib/oportunidade";
+import Carta from "./Carta";
 import Detalhes, { SeloNota, type AcoesDiagnostico } from "./Oportunidade";
 import { entrarPorEmail, sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
@@ -153,6 +154,10 @@ export default function RadarNegocios() {
   const filtrados = filtro === "todos" ? negocios : negocios.filter((n) => corDe(n) === filtro);
   const visiveis =
     ordem === "nota" ? [...filtrados].sort(compararPorNota(() => buscado?.nicho ?? "", (n) => naoContatar.has(n.id))) : filtrados;
+  const escolhido = negocios.find((n) => n.id === selecionado) ?? null;
+  const posicao = visiveis.findIndex((n) => n.id === selecionado);
+  const irPara = (n: Negocio | undefined) => (posicao >= 0 && n ? () => setSelecionado(n.id) : null);
+  const statusNaLista = lista.find((l) => l.id === selecionado)?.status;
   const qtdCor = (c: Cor) => negocios.filter((n) => corDe(n) === c).length;
   const livres = (lista: Negocio[]) => lista.filter((n) => !naLista.has(n.id)).map((n) => n.id);
   const marcadosValidos = negocios.filter((n) => marcados.has(n.id) && !naLista.has(n.id));
@@ -361,7 +366,7 @@ export default function RadarNegocios() {
       </div>
 
       {aba === "resultados" ? (
-        <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_340px]">
+        <section className={`mt-5 grid gap-4 ${escolhido ? "lg:grid-cols-[minmax(0,1fr)_400px]" : "lg:grid-cols-[minmax(0,1fr)_340px]"}`}>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-texto/70">
@@ -388,6 +393,7 @@ export default function RadarNegocios() {
                 </div>
               )}
             </div>
+            {negocios.length > 0 && buscado && <Resumo negocios={negocios} nicho={buscado.nicho} />}
             {negocios.length > 0 && (
               <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao="Situação do site" />
             )}
@@ -433,7 +439,6 @@ export default function RadarNegocios() {
                     key={n.id}
                     n={n}
                     nicho={buscado?.nicho ?? ""}
-                    diagnostico={() => acoesDiagnostico(n, buscado?.nicho ?? "")}
                     indice={negocios.indexOf(n)}
                     ativo={selecionado === n.id}
                     salvo={naLista.has(n.id)}
@@ -463,7 +468,13 @@ export default function RadarNegocios() {
             )}
             <p className="mt-6 text-center text-xs text-texto/45">Dados do Google Maps</p>
           </div>
-          <div className="relative order-first h-64 overflow-hidden rounded-[22px] border border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:order-none lg:sticky lg:top-4 lg:h-[440px]">
+          <div className={`order-first h-64 lg:order-none lg:sticky lg:top-4 lg:flex lg:flex-col lg:gap-3 ${escolhido ? "lg:h-[calc(100dvh-2rem)]" : "lg:h-[440px]"}`}>
+          {/* o mapa é sempre o mesmo elemento: só muda de tamanho, para não gastar outra carga do Google */}
+          <div
+            className={`relative overflow-hidden border-fosforo/25 bg-fundo shadow-[inset_0_0_60px_-10px_#39ff8822] lg:rounded-[22px] lg:border ${
+              escolhido ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-40 max-lg:h-[calc(34dvh+22px)] lg:h-[34dvh] lg:shrink-0" : "h-full rounded-[22px] border"
+            }`}
+          >
             <Mapa
               negocios={negocios}
               selecionado={selecionado}
@@ -479,6 +490,41 @@ export default function RadarNegocios() {
                 <span><Bolinha cor="vermelho" />Site bom</span>
               </p>
             )}
+          </div>
+          {escolhido && buscado && (
+            <Carta
+              n={escolhido}
+              nicho={buscado.nicho}
+              diagnostico={acoesDiagnostico(escolhido, buscado.nicho)}
+              onPrevia={() => abrirPrevia(escolhido, buscado.nicho)}
+              onAnterior={irPara(visiveis[posicao - 1])}
+              onProximo={irPara(visiveis[posicao + 1])}
+              onFechar={() => setSelecionado(null)}
+              mensagem={
+                <BotaoMensagem
+                  principal
+                  disponivel={!!melhorWhats(escolhido) && !naoContatar.has(escolhido.id)}
+                  bloqueado={naoContatar.has(escolhido.id)}
+                  onClick={() => enviar(escolhido, buscado.nicho, buscado.regiao)}
+                />
+              }
+              situacaoNaLista={
+                statusNaLista ? (
+                  <label className="flex items-center gap-2 text-sm text-texto/65">
+                    Na sua lista:
+                    <SeletorStatus valor={statusNaLista} onChange={(s) => mudarStatus(escolhido.id, s)} />
+                  </label>
+                ) : (
+                  <button
+                    onClick={() => salvar([escolhido], buscado.nicho, buscado.regiao)}
+                    className="rounded-full border border-linha px-4 py-2 text-sm text-texto/85 transition-colors hover:border-texto/40 hover:text-texto"
+                  >
+                    Salvar na minha lista
+                  </button>
+                )
+              }
+            />
+          )}
           </div>
         </section>
       ) : aba === "lista" ? (
@@ -542,6 +588,42 @@ function Bolinha({ cor }: { cor: Cor }) {
   return <span className={`mr-1 inline-block size-2 rounded-full align-middle ${FUNDO_COR[cor]}`} aria-hidden />;
 }
 
+function SeletorStatus({ valor, onChange }: { valor: StatusLead; onChange: (s: StatusLead) => void }) {
+  return (
+    <select
+      value={valor}
+      onChange={(e) => onChange(e.target.value as StatusLead)}
+      aria-label="Situação do contato"
+      className="rounded-full border border-linha bg-painel px-3 py-2 text-sm text-texto outline-none focus-visible:border-fosforo/60"
+    >
+      {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
+    </select>
+  );
+}
+
+/** Os números da busca, para saber de cara se o bairro vale a pena. */
+function Resumo({ negocios, nicho }: { negocios: Negocio[]; nicho: string }) {
+  const r = resumo(negocios, nicho);
+  const itens: [string, number | null][] = [
+    ["Quentes", r.quentes],
+    ["Sem site", r.semSite],
+    ["Com WhatsApp", r.comWhatsApp],
+    ["Com e-mail", r.comEmail],
+    ["Nota média", r.media],
+  ];
+  return (
+    <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-linha bg-linha sm:grid-cols-5">
+      {itens.map(([rotulo, valor]) => (
+        <div key={rotulo} className="flex flex-col-reverse justify-end bg-painel px-4 py-3">
+          <dt className="text-[13px] text-texto/65">{rotulo}</dt>
+          <dd className="font-display text-2xl font-semibold tabular-nums">{valor ?? "—"}</dd>
+        </div>
+      ))}
+      <div className="bg-painel sm:hidden" aria-hidden />
+    </dl>
+  );
+}
+
 type Ordem = "padrao" | "nota";
 
 function EscolhaOrdem({ valor, onChange, padrao }: { valor: Ordem; onChange: (o: Ordem) => void; padrao: string }) {
@@ -561,9 +643,9 @@ function EscolhaOrdem({ valor, onChange, padrao }: { valor: Ordem; onChange: (o:
 }
 
 function Linha({
-  n, nicho, diagnostico, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onDetalhes, onMarcar, onMensagem, onPrevia,
+  n, nicho, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onDetalhes, onMarcar, onMensagem, onPrevia,
 }: {
-  n: Negocio; nicho: string; diagnostico: () => AcoesDiagnostico; onDetalhes: () => void; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
+  n: Negocio; nicho: string; onDetalhes: () => void; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
   onSelecionar: () => void; onMarcar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
   const cor = corDe(n);
@@ -592,7 +674,7 @@ function Linha({
           {indice + 1}
         </span>
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 sm:basis-72">
         <p className="truncate font-medium">
           {n.nome}
           {salvo && <span className="ml-2 text-[12px] font-normal text-fosforo/80">na sua lista</span>}
@@ -624,7 +706,6 @@ function Linha({
         <BotaoDiagnostico aberto={ativo} onClick={onDetalhes} />
         <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
       </div>
-      {ativo && <Detalhes n={n} nicho={nicho} diagnostico={diagnostico()} />}
     </li>
   );
 }
@@ -713,14 +794,7 @@ function MinhaLista({
                   <ContatosLinha n={l} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={l.status}
-                    onChange={(e) => onStatus(l.id, e.target.value as StatusLead)}
-                    aria-label="Situação do contato"
-                    className="rounded-full border border-linha bg-painel px-3 py-2 text-sm outline-none"
-                  >
-                    {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
-                  </select>
+                  <SeletorStatus valor={l.status} onChange={(s) => onStatus(l.id, s)} />
                   <button
                     onClick={() => onPrevia(l)}
                     disabled={semDadosDoGoogle(l)}
@@ -993,15 +1067,19 @@ function BotaoDiagnostico({ aberto, onClick }: { aberto: boolean; onClick: () =>
   );
 }
 
-function BotaoMensagem({ disponivel, bloqueado = false, onClick }: { disponivel: boolean; bloqueado?: boolean; onClick: () => void }) {
+function BotaoMensagem({
+  disponivel, bloqueado = false, principal = false, onClick,
+}: { disponivel: boolean; bloqueado?: boolean; principal?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={!disponivel}
       title={bloqueado ? "Pediu para não receber mensagens" : disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
-      className="flex items-center gap-2 rounded-full border border-linha bg-painel px-4 py-2 text-sm transition hover:bg-painel-claro disabled:opacity-40"
+      className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition disabled:opacity-40 ${
+        principal ? "border-fosforo bg-fosforo font-semibold text-fundo hover:brightness-110" : "border-linha bg-painel hover:bg-painel-claro"
+      }`}
     >
-      <svg viewBox="0 0 24 24" className="size-4 fill-[#4ade80]" aria-hidden>
+      <svg viewBox="0 0 24 24" className={`size-4 ${principal ? "fill-fundo" : "fill-[#4ade80]"}`} aria-hidden>
         <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.2z" />
       </svg>
       Mensagem

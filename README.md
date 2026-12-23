@@ -14,6 +14,8 @@ Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo W
 - **Cores por situação do site.** Verde é quem não tem site (ou só tem Instagram, Facebook ou WhatsApp). Laranja é quem tem site fraco: não se ajusta ao celular, não tem cadeado (https), está parado há anos ou é uma página provisória, e o motivo aparece na linha. Vermelho é quem já tem um site que parece bom. As cores também aparecem nos pinos do radar.
 - **Todos os contatos.** Telefone (celular ou fixo), e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
 - **Marcar e salvar.** Uma caixa em cada negócio, atalhos para marcar os sem site, e o botão "Salvar marcados" leva os escolhidos para a Minha lista.
+- **Carta do negócio com o mapa à vista.** Clique num negócio, na lista ou no mapa, e abre uma carta com contatos, nota, status, mensagem e diagnóstico. O mapa continua na tela, e as setas passam para o próximo.
+- **Resumo da busca.** Quantos são quentes, quantos não têm site, quantos têm WhatsApp ou e-mail e a nota média.
 - **Nota de oportunidade explicada.** De 0 a 100, com os motivos de cada ponto: quanto falta na internet do negócio e se dá para falar com ele. O que não deu para medir aparece como "não verificado" e baixa a confiança, não a nota. Dá para ordenar por ela.
 - **Mensagem pronta no WhatsApp.** O texto muda conforme o caso (sem site, só Instagram, site fraco…) e tem variações, para não sair tudo igual. Dá para editar o modelo dentro do app.
 - **Limite diário de mensagens.** O padrão é 20 por dia, e você pode mudar. Mandar muitas mensagens para quem não te conhece pode fazer o WhatsApp bloquear o número.
@@ -36,9 +38,9 @@ Testado com uma chave real do Google, no computador do mantenedor, no plano grá
 - [x] Login por e-mail na lista na nuvem (Supabase), com acesso só para o e-mail dono.
 - [x] Proteção das rotas da API: pedidos de outros sites recebem 403.
 - [x] Atalho no Windows, que liga o app e abre o navegador.
-- [x] 113 testes automáticos passando (`npm test`), com lint, tipos e build a cada pull request.
+- [x] 115 testes automáticos passando (`npm test`), com lint, tipos e build a cada pull request.
 
-Testado só no modo demonstração, no computador e em tela de celular: a nota de oportunidade, a ordenação por nota, o diagnóstico e a mensagem que leva os dois links. Os pontos da nota são um palpite inicial: ainda não foram comparados com respostas e fechamentos reais.
+Testado só no modo demonstração, no computador e em tela de celular: a carta do negócio, o resumo da busca, a nota de oportunidade, a ordenação por nota, o diagnóstico e a mensagem que leva os dois links. Os pontos da nota são um palpite inicial: ainda não foram comparados com respostas e fechamentos reais.
 
 Ainda não testado com dados reais: a gravação de um contato na nuvem, a planilha aberta no Excel, o limite diário em uso, as cores de site fraco em sites reais e o lembrete de retorno depois de 3 dias. Se você testar, conte numa issue.
 

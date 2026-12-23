@@ -175,3 +175,17 @@ export function compararPorNota<T extends Negocio>(nichoDe: (n: T) => string, na
     Number(naoContatar(a)) - Number(naoContatar(b)) ||
     oportunidade(b, nichoDe(b)).nota - oportunidade(a, nichoDe(a)).nota;
 }
+
+/** Os números da busca que está na tela. "Sem site" é a mesma conta do filtro verde. */
+export function resumo(negocios: Negocio[], nicho: string) {
+  const notas = negocios.map((n) => oportunidade(n, nicho));
+  const comMotivo = (id: IdPonto) => notas.filter((o) => o.motivos.some((m) => m.id === id)).length;
+  return {
+    total: negocios.length,
+    quentes: notas.filter((o) => o.faixa === "quente").length,
+    semSite: comMotivo("sem_site") + comMotivo("so_rede"),
+    comWhatsApp: comMotivo("whatsapp"),
+    comEmail: comMotivo("email"),
+    media: notas.length ? Math.round(notas.reduce((t, o) => t + o.nota, 0) / notas.length) : null,
+  };
+}

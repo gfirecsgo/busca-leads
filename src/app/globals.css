@@ -35,3 +35,27 @@ body {
 ::selection {
   background: #39ff8840;
 }
+
+/* a carta do negócio: entra pela direita no computador e sobe de baixo no celular */
+@media (prefers-reduced-motion: no-preference) {
+  .carta-entra {
+    animation: carta-sobe 200ms ease-out;
+  }
+  @media (min-width: 64rem) {
+    .carta-entra {
+      animation-name: carta-puxa;
+    }
+  }
+}
+@keyframes carta-sobe {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes carta-puxa {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}

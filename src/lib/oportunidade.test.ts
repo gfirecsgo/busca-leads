@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { negociosDemo } from "./demo";
-import { compararPorNota, faixaDe, oportunidade, type Oportunidade } from "./oportunidade";
+import { compararPorNota, faixaDe, oportunidade, resumo, type Oportunidade } from "./oportunidade";
 import type { Contatos, Negocio } from "./tipos";
 
 const VET = "Clínica veterinária";
@@ -117,5 +117,14 @@ describe("ordenar por nota", () => {
     const frio = comSite({ fraco: [] }, { id: "f" });
     const ordem = [frio, parou, quente].sort(compararPorNota(() => VET, (n) => n.id === "p"));
     expect(ordem.map((n) => n.id)).toEqual(["q", "f", "p"]);
+  });
+});
+
+describe("resumo da busca", () => {
+  it("conta quentes, sem site, WhatsApp e e-mail, e tira a média", () => {
+    expect(resumo(negociosDemo(), VET)).toEqual({ total: 6, quentes: 3, semSite: 3, comWhatsApp: 4, comEmail: 3, media: 63 });
+  });
+  it("sem negócios, não inventa média", () => {
+    expect(resumo([], VET).media).toBeNull();
   });
 });
