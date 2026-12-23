@@ -1,23 +1,17 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-plex);
-  --font-display: var(--font-chakra);
+  --font-sans: var(--f-archivo);
+  --font-display: var(--f-archivo);
 }
 
+/* verde profundo em camadas: fundo, painel e painel claro sobem de tom; o dourado é só para agir e para nota quente */
 @theme {
-  /* noite de radar: fundos puxados para o verde, nunca preto neutro */
-  --color-fundo: #06110d;
-  --color-painel: #0b1b15;
-  --color-painel-claro: #12271e;
-  --color-linha: #1c3a2d;
-  --color-texto: #d9f2e5;
-  /* fósforo: só no que importa (alvos, botão principal, feixe) */
-  --color-fosforo: #39ff88;
-  --color-ambar: #ffc04d;
-  /* cores da situação do site: laranja = site fraco, vermelho = site bom (não é alvo, fica discreto) */
-  --color-laranja: #ff9640;
-  --color-vermelho: #ff6464;
+  --color-fundo: #061811; --color-painel: #0e2c21; --color-painel-claro: #1a4635; --color-linha: #28594a; --color-texto: #edf7f1;
+  --color-mapa: #08201a;
+  --color-acento: #6fd6a5; --color-tinta: #04150e;
+  --color-verde: #4fd58d; --color-laranja: #ff9f4d; --color-vermelho: #ff6f6b; --color-ambar: #f5c65a;
+  --radius-botao: 9px; --radius-caixa: 14px;
 }
 
 html {
@@ -26,12 +20,105 @@ html {
 
 body {
   background-color: var(--color-fundo);
-  background-image: radial-gradient(1200px 600px at 15% -10%, #0f2a1e 0%, transparent 60%);
-  background-repeat: no-repeat;
   color: var(--color-texto);
-  font-family: var(--font-plex), system-ui, sans-serif;
+  font-family: var(--f-archivo), system-ui, sans-serif;
 }
 
 ::selection {
-  background: #39ff8840;
+  background: color-mix(in srgb, var(--color-acento) 35%, transparent);
+}
+
+/* a carta do negócio: entra pela direita no computador e sobe de baixo no celular */
+@media (prefers-reduced-motion: no-preference) {
+  .carta-entra {
+    animation: carta-sobe 200ms ease-out;
+  }
+  @media (min-width: 64rem) {
+    .carta-entra {
+      animation-name: carta-puxa;
+    }
+  }
+}
+@keyframes carta-sobe {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes carta-puxa {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+}
+
+/* os títulos usam a largura maior da mesma letra */
+.font-display {
+  font-stretch: 115%;
+}
+
+/* a luz do fundo fica parada enquanto a página rola */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(70rem 40rem at 12% -12%, #17604a 0%, transparent 65%),
+    radial-gradient(60rem 44rem at 105% 108%, #0d4a45 0%, transparent 62%),
+    var(--color-fundo);
+}
+
+.painel {
+  border: 1px solid var(--color-linha);
+  border-radius: var(--radius-caixa);
+  background: linear-gradient(165deg, #154233 0%, #0d2a20 48%, #0a2219 100%);
+  box-shadow: inset 0 1px 0 rgb(214 255 233 / 0.09), 0 10px 26px -18px rgb(0 0 0 / 0.9);
+}
+/* cada número do resumo tem a sua luz no canto */
+.com-luz {
+  background:
+    radial-gradient(7.5rem 5.5rem at 100% 0%, color-mix(in srgb, var(--luz) 48%, transparent), transparent 78%),
+    linear-gradient(165deg, #154233 0%, #0d2a20 55%, #0a2219 100%);
+}
+.campo {
+  border: 1px solid var(--color-linha);
+  border-radius: var(--radius-botao);
+  background: #051711;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35);
+}
+.campo:focus-within {
+  border-color: var(--color-acento);
+}
+.botao-ouro {
+  border-radius: var(--radius-botao);
+  background: linear-gradient(180deg, #ffdc85 0%, #f1b745 55%, #dd9a2c 100%);
+  color: #2a1a02;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 8px 20px -10px rgb(241 183 69 / 0.75);
+  transition: filter 150ms;
+}
+.botao-ouro:hover {
+  filter: brightness(1.07);
+}
+.botao-ouro:focus-visible {
+  outline: 2px solid #ffe7ad;
+  outline-offset: 2px;
+}
+.rola {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-linha) transparent;
+}
+input[type="checkbox"] {
+  appearance: none;
+  border: 1.5px solid #4b8a74;
+  border-radius: 5px;
+  background: #051711 center / 80% no-repeat;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--color-acento);
+  background-color: var(--color-acento);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304150e' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:disabled {
+  opacity: 0.45;
 }

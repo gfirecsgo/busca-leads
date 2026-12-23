@@ -68,10 +68,10 @@ export function montarDadosPrevia(n: Negocio, nicho: string, de?: Remetente | nu
   return d;
 }
 
-export const codificar = (d: DadosPrevia) => b64url.de(JSON.stringify(d));
+export const codificar = (d: object) => b64url.de(JSON.stringify(d));
 
 /** Texto curto, de uma linha, sem links nem caracteres invisíveis. */
-function texto(v: unknown, max: number) {
+export function texto(v: unknown, max: number) {
   if (typeof v !== "string") return undefined;
   const limpo = v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim();
   if (!limpo || /:\/\/|www\./i.test(limpo)) return undefined;
@@ -82,31 +82,41 @@ const numeroBr = (v: unknown) => (typeof v === "string" && /^55\d{10,11}$/.test(
 
 /** O link é público e qualquer um pode montar um: só passa o que o app teria escrito. */
 export function decodificar(codigo: string): DadosPrevia | null {
+  const d = abrirCodigo(codigo);
+  return d && limparPrevia(d);
+}
+
+/** Abre o texto do link, sem confiar no que veio dentro. */
+export function abrirCodigo(codigo: string): Record<string, unknown> | null {
   if (codigo.length > 3000) return null;
   try {
-    const d = JSON.parse(b64url.para(codigo));
-    const n = texto(d?.n, 120);
-    const nicho = NICHOS.find((x) => x.nome === d?.c);
-    if (!n || !nicho) return null;
-    const limpo: DadosPrevia = { n, c: nicho.nome };
-    const b = texto(d.b, 80);
-    if (b) limpo.b = b;
-    const w = numeroBr(d.w);
-    if (w) limpo.w = w;
-    if (typeof d.r === "number" && d.r >= 1 && d.r <= 5 && Number.isInteger(d.a) && d.a > 0) {
-      limpo.r = d.r;
-      limpo.a = d.a;
-    }
-    const i = usuarioInstagram(d.i);
-    if (i) limpo.i = i;
-    const dn = texto(d.dn, 60);
-    if (dn) limpo.dn = dn;
-    const dw = numeroBr(d.dw);
-    if (dw) limpo.dw = dw;
-    return limpo;
+    const d: unknown = JSON.parse(b64url.para(codigo));
+    return d && typeof d === "object" ? (d as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+export function limparPrevia(d: Record<string, unknown>): DadosPrevia | null {
+  const n = texto(d.n, 120);
+  const nicho = NICHOS.find((x) => x.nome === d.c);
+  if (!n || !nicho) return null;
+  const limpo: DadosPrevia = { n, c: nicho.nome };
+  const b = texto(d.b, 80);
+  if (b) limpo.b = b;
+  const w = numeroBr(d.w);
+  if (w) limpo.w = w;
+  if (typeof d.r === "number" && d.r >= 1 && d.r <= 5 && Number.isInteger(d.a) && (d.a as number) > 0) {
+    limpo.r = d.r;
+    limpo.a = d.a as number;
+  }
+  const i = usuarioInstagram(d.i);
+  if (i) limpo.i = i;
+  const dn = texto(d.dn, 60);
+  if (dn) limpo.dn = dn;
+  const dw = numeroBr(d.dw);
+  if (dw) limpo.dw = dw;
+  return limpo;
 }
 
 export function linkPrevia(base: string, d: DadosPrevia) {

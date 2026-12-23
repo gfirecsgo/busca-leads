@@ -28,29 +28,29 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
   const buscaInsta = `https://www.google.com/search?q=${encodeURIComponent(`site:instagram.com "${n.nome}"`)}`;
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]" onClick={(e) => e.stopPropagation()}>
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px]" onClick={(e) => e.stopPropagation()}>
       {n.telefone && (
         <Chip onClick={() => copiar(n.telefone!)} titulo="Copiar telefone">
-          ☎ {copiado === n.telefone ? "copiado" : n.telefone}
+          {copiado === n.telefone ? "copiado" : n.telefone}
         </Chip>
       )}
       {c?.whatsapps
         .filter((w) => w !== n.whatsapp)
         .map((w) => (
-          <Chip key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site" cor="text-[#4ade80]">
+          <Chip key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site">
             WhatsApp {formatar(w)}
           </Chip>
         ))}
       {c?.emails.map((e) => (
         <Chip key={e} onClick={() => copiar(e)} titulo="Copiar e-mail">
-          ✉ {copiado === e ? "copiado" : e}
+          {copiado === e ? "copiado" : e}
         </Chip>
       ))}
-      {c?.instagram && <Chip href={c.instagram} cor="text-[#f472b6]">Instagram {usuario(c.instagram)}</Chip>}
-      {c?.facebook && <Chip href={c.facebook} cor="text-[#7aa7ff]">Facebook</Chip>}
+      {c?.instagram && <Chip href={c.instagram}>Instagram {usuario(c.instagram)}</Chip>}
+      {c?.facebook && <Chip href={c.facebook}>Facebook</Chip>}
       {c?.tiktok && <Chip href={c.tiktok}>TikTok {usuario(c.tiktok)}</Chip>}
-      {c?.linkedin && <Chip href={c.linkedin} cor="text-[#6fb3ff]">LinkedIn</Chip>}
-      {c?.youtube && <Chip href={c.youtube} cor="text-[#ff7b7b]">YouTube</Chip>}
+      {c?.linkedin && <Chip href={c.linkedin}>LinkedIn</Chip>}
+      {c?.youtube && <Chip href={c.youtube}>YouTube</Chip>}
       {!c?.instagram && c?.status !== "pendente" && (
         <Chip href={buscaInsta} titulo="Procurar o Instagram no Google">
           Procurar Instagram
@@ -61,9 +61,9 @@ export default function ContatosLinha({ n }: { n: Negocio }) {
 }
 
 function Chip({
-  children, href, onClick, titulo, cor = "text-texto/70",
-}: { children: React.ReactNode; href?: string; onClick?: () => void; titulo?: string; cor?: string }) {
-  const cls = `max-w-full truncate rounded-full border border-linha bg-painel px-2.5 py-1 transition hover:bg-painel-claro ${cor}`;
+  children, href, onClick, titulo,
+}: { children: React.ReactNode; href?: string; onClick?: () => void; titulo?: string }) {
+  const cls = `max-w-full truncate rounded-full border border-linha bg-fundo/45 px-2.5 py-0.5 text-texto/90 transition-colors hover:border-acento/60`;
   return href ? (
     <a href={href} target="_blank" rel="noreferrer" title={titulo} className={cls}>{children}</a>
   ) : (

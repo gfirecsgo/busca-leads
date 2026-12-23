@@ -47,6 +47,8 @@ O Radar de Negócios é aberto e feito pela comunidade. Toda ajuda conta: corrig
 | `src/app/api/enriquecer/route.ts` | Abre o site do negócio e extrai os contatos |
 | `src/lib/classificar.ts` | Decide se o negócio tem site próprio e se o telefone é celular ou fixo |
 | `src/lib/extrair.ts` | Acha e-mails, WhatsApp e redes sociais no HTML |
+| `src/lib/oportunidade.ts` | A nota de oportunidade e a tabela de pontos |
+| `src/lib/diagnostico.ts` | O link do diagnóstico para o cliente |
 | `src/lib/mensagem.ts` | Monta a mensagem do WhatsApp |
 | `src/lib/nichos.ts` | A lista de nichos |
 | `src/components/` | As telas: busca, lista, mapa e contatos |

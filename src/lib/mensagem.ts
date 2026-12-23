@@ -15,6 +15,15 @@ Se tiver interesse, te mando um modelo de como ficaria, sem compromisso.
 
 Se preferir não receber mais mensagens minhas, é só avisar que eu não mando mais.`;
 
+/** Para quem você escolher mandar o diagnóstico junto: só fatos e links, sem prometer resultado. */
+export const MODELO_DIAGNOSTICO = `[Oi|Olá|Oi, como vai], tudo bem? [Vi|Encontrei|Achei] a {nome} no Google aqui {bairro}.
+
+[Eu crio|Eu faço|Trabalho criando] sites para {nicho}. {diagnostico}
+
+{previa}
+
+[Sem compromisso.|É sem compromisso.] Se preferir não receber mais mensagens minhas, é só avisar que eu não mando mais.`;
+
 const GANCHOS: Record<Situacao, string> = {
   sem_site:
     "Reparei que vocês ainda não têm um site, e hoje muita gente pesquisa no Google antes de escolher.",
@@ -62,8 +71,16 @@ export function variar(modelo: string, chave: string) {
   });
 }
 
-/** linkPrevia: endereço público da prévia do site. Sem ele, a mensagem só oferece mandar um modelo. */
-export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO, linkPrevia?: string | null) {
+/**
+ * linkPrevia: endereço público da prévia do site. Sem ele, a mensagem só oferece mandar um modelo.
+ * linkDiagnostico: só quando você escolhe mandar o diagnóstico. Sem ele, {diagnostico} some.
+ */
+export function montarMensagem(
+  n: Negocio, nicho: string, modelo = MODELO_PADRAO, linkPrevia?: string | null, linkDiagnostico?: string | null,
+) {
+  const diagnostico = linkDiagnostico
+    ? `Fiz uma análise inicial da presença de vocês na internet, só com informações públicas: ${linkDiagnostico}`
+    : "";
   const previa = linkPrevia
     ? `Fiz um rascunho rápido de como ficaria o site da ${n.nome}: ${linkPrevia}`
     : `Posso te mandar um modelo de como ficaria o site da ${n.nome}?`;
@@ -78,6 +95,7 @@ export function montarMensagem(n: Negocio, nicho: string, modelo = MODELO_PADRAO
     .replaceAll("{gancho}", gancho(n))
     .replaceAll("{nicho}", pluralDe(nicho))
     .replaceAll("{previa}", previa)
+    .replaceAll("{diagnostico}", diagnostico)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
