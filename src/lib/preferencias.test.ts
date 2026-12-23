@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { igual, juntarMensagem, type Mensagem } from "./preferencias";
+import { dataDaMudanca, igual, juntarMensagem, type Mensagem } from "./preferencias";
 import { juntarContagem } from "./envios";
 import { juntarVarreduras, type Varredura } from "./varreduras";
 
@@ -20,6 +20,12 @@ describe("mensagem em dois aparelhos", () => {
     expect(juntarMensagem(msg("aqui", "2026-12-23T12:00Z"), msg("nuvem", "2026-12-23T11:00Z"))?.modelo).toBe("aqui");
     expect(juntarMensagem(msg("aqui", "2026-12-23T10:00Z"), msg("nuvem", "2026-12-23T11:00Z"))?.modelo).toBe("nuvem");
     expect(juntarMensagem(msg("aqui"), msg("nuvem", "2026-12-23T11:00Z"))?.modelo).toBe("nuvem");
+  });
+  it("salvar sem login e entrar depois não troca a mensagem da conta", () => {
+    const depois = new Date("2026-12-24T10:00Z");
+    const conta = msg("conta", "2026-12-23T11:00Z");
+    expect(juntarMensagem(msg("padrão", dataDaMudanca(undefined, depois)), conta)?.modelo).toBe("conta");
+    expect(juntarMensagem(msg("nova", dataDaMudanca("eu", depois)), conta)?.modelo).toBe("nova");
   });
 });
 

@@ -6,11 +6,17 @@ import type { Remetente } from "./previa";
 /** O que é seu e antes ficava só no navegador: quem envia, os textos e o limite por dia. */
 export type Mensagem = { modelo: string; modeloDiag: string; remetente: Remetente; limite: number; atualizadoEm?: string };
 
-/** Vale a versão mudada por último. O que foi salvo antes de existir a data perde para a nuvem. */
+/** Vale a versão mudada por último. O que foi salvo sem data (sem login) perde para a nuvem. */
 export function juntarMensagem(aqui: Mensagem | null, la: Mensagem | null) {
   if (!aqui || !la) return aqui ?? la;
   return (aqui.atualizadoEm ?? "") > (la.atualizadoEm ?? "") ? aqui : la;
 }
+
+/**
+ * A data de uma mudança feita agora. Sem login não há data: ao entrar, vale o que já está na sua
+ * conta, e o que foi salvo aqui só sobe se a conta ainda estiver vazia.
+ */
+export const dataDaMudanca = (userId: string | undefined, agora = new Date()) => (userId ? agora.toISOString() : undefined);
 
 /** O mesmo conteúdo, em qualquer ordem de campos (o banco devolve os campos em outra ordem). */
 export function igual(a: unknown, b: unknown): boolean {
