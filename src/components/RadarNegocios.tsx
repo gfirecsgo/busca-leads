@@ -981,6 +981,7 @@ function EditorModelo({
               inputMode="tel"
               className="mt-1 w-full rounded-botao border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-acento/60"
             />
+            <span className="mt-1 block text-xs text-texto/60">De outro país? Comece com + e o código do país.</span>
           </label>
           <label className="block text-sm text-texto/70 sm:col-span-2">
             Limite de mensagens por dia (o padrão é 20; poucas por dia protegem o seu número)

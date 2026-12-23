@@ -38,9 +38,11 @@ const b64url = {
 
 export const soDigitos = (s: string) => s.replace(/\D/g, "");
 
-/** Número brasileiro com 55 na frente, do jeito que o wa.me pede. */
+/** Número do jeito que o wa.me pede: com + ou 00 vale o país escrito; sem isso, é brasileiro e ganha o 55. */
 export function whatsComDdi(s: string) {
   const d = soDigitos(s);
+  if (/^\s*\+/.test(s)) return d;
+  if (d.startsWith("00")) return d.slice(2);
   if (!d) return "";
   return d.startsWith("55") && d.length >= 12 ? d : `55${d}`;
 }
@@ -79,6 +81,8 @@ export function texto(v: unknown, max: number) {
 }
 
 const numeroBr = (v: unknown) => (typeof v === "string" && /^55\d{10,11}$/.test(v) ? v : undefined);
+/** O seu número pode ser de qualquer país: de 8 a 15 dígitos, com o código do país. */
+const numeroComPais = (v: unknown) => (typeof v === "string" && /^[1-9]\d{7,14}$/.test(v) ? v : undefined);
 
 /** O link é público e qualquer um pode montar um: só passa o que o app teria escrito. */
 export function decodificar(codigo: string): DadosPrevia | null {
@@ -114,7 +118,7 @@ export function limparPrevia(d: Record<string, unknown>): DadosPrevia | null {
   if (i) limpo.i = i;
   const dn = texto(d.dn, 60);
   if (dn) limpo.dn = dn;
-  const dw = numeroBr(d.dw);
+  const dw = numeroComPais(d.dw);
   if (dw) limpo.dw = dw;
   return limpo;
 }

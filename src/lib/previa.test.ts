@@ -41,4 +41,14 @@ describe("prévia", () => {
     expect(whatsComDdi("27 99999-1111")).toBe("5527999991111");
     expect(whatsComDdi("5527999991111")).toBe("5527999991111");
   });
+  it("aceita o seu WhatsApp de outro país, com + ou 00 na frente", () => {
+    expect(whatsComDdi("+353 80 000 0000")).toBe("353800000000");
+    expect(whatsComDdi("00353 80 000 0000")).toBe("353800000000");
+    expect(whatsComDdi("+55 (27) 99999-1111")).toBe("5527999991111");
+    const d = montarDadosPrevia(n, "Barbearia", { nome: "Fulano", whatsapp: "+353 80 000 0000" });
+    expect(decodificar(codificar(d))?.dw).toBe("353800000000");
+  });
+  it("o número do negócio continua só brasileiro", () => {
+    expect(decodificar(codificar({ n: "Loja", c: "Barbearia", w: "353800000000", dw: "0123456789" }))).toEqual({ n: "Loja", c: "Barbearia" });
+  });
 });
