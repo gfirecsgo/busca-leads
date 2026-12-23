@@ -94,3 +94,19 @@ describe("site fraco", () => {
     expect(m).toContain("não se ajusta bem ao celular");
   });
 });
+
+describe("mensagem com diagnóstico", () => {
+  it("leva os dois links, oferece parar e não promete resultado", async () => {
+    const { MODELO_DIAGNOSTICO } = await import("./mensagem");
+    for (const situacao of ["sem_site", "tem_site"] as const) {
+      const m = montarMensagem({ ...base, situacao }, "Barbearia", MODELO_DIAGNOSTICO, "https://x.app/p/a", "https://x.app/d/b");
+      expect(m).toContain("https://x.app/p/a");
+      expect(m).toContain("https://x.app/d/b");
+      expect(m).toContain("não receber mais mensagens");
+      expect(m).not.toMatch(/mais (clientes|contatos|vendas)|primeir[ao] (página|lugar)|garant/i);
+    }
+  });
+  it("sem link, a variável some", () => {
+    expect(montarMensagem(base, "Barbearia", "Oi {diagnostico}!")).toBe("Oi !");
+  });
+});

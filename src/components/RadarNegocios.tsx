@@ -6,9 +6,12 @@ import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
 import { NICHOS } from "@/lib/nichos";
 import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
 import { ORDEM_COR, ROTULO_COR, corDe, motivoDaCor, type Cor } from "@/lib/qualidade";
-import { MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
+import { MODELO_DIAGNOSTICO, MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
 import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
 import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
+import { linkDiagnostico, montarDadosDiagnostico } from "@/lib/diagnostico";
+import { compararPorNota, oportunidade, semDadosDoGoogle } from "@/lib/oportunidade";
+import Detalhes, { SeloNota, type AcoesDiagnostico } from "./Oportunidade";
 import { entrarPorEmail, sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
@@ -27,6 +30,7 @@ const STATUS: { v: StatusLead; r: string }[] = [
   { v: "nao_contatar", r: "Não quer contato" },
 ];
 const CHAVE_MODELO = "radar-negocios:modelo";
+const CHAVE_MODELO_DIAGNOSTICO = "radar-negocios:modelo-diagnostico";
 const CHAVE_REMETENTE = "radar-negocios:remetente";
 /** Endereço público onde a prévia abre no celular do cliente. Sem ele, a prévia só abre aqui. */
 const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
@@ -57,6 +61,12 @@ export default function RadarNegocios() {
   const [modelo, setModelo] = useState(() =>
     typeof window === "undefined" ? MODELO_PADRAO : localStorage.getItem(CHAVE_MODELO) ?? localStorage.getItem(CHAVE_MODELO_ANTIGA) ?? MODELO_PADRAO,
   );
+  const [modeloDiag, setModeloDiag] = useState(() =>
+    typeof window === "undefined" ? MODELO_DIAGNOSTICO : localStorage.getItem(CHAVE_MODELO_DIAGNOSTICO) ?? MODELO_DIAGNOSTICO,
+  );
+  /** negócios em que você escolheu mandar o diagnóstico junto da mensagem */
+  const [comDiagnostico, setComDiagnostico] = useState<Set<string>>(new Set());
+  const [ordem, setOrdem] = useState<Ordem>("padrao");
   const { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
   const { historico, registrar, apagar } = useVarreduras();
@@ -140,7 +150,9 @@ export default function RadarNegocios() {
     }
   }
 
-  const visiveis = filtro === "todos" ? negocios : negocios.filter((n) => corDe(n) === filtro);
+  const filtrados = filtro === "todos" ? negocios : negocios.filter((n) => corDe(n) === filtro);
+  const visiveis =
+    ordem === "nota" ? [...filtrados].sort(compararPorNota(() => buscado?.nicho ?? "", (n) => naoContatar.has(n.id))) : filtrados;
   const qtdCor = (c: Cor) => negocios.filter((n) => corDe(n) === c).length;
   const livres = (lista: Negocio[]) => lista.filter((n) => !naLista.has(n.id)).map((n) => n.id);
   const marcadosValidos = negocios.filter((n) => marcados.has(n.id) && !naLista.has(n.id));
@@ -173,12 +185,41 @@ export default function RadarNegocios() {
     window.open(previaDe(n, nichoDoLead, PREVIA_PUBLICA ?? window.location.origin)!, "_blank");
   }
 
+  const diagnosticoDe = (n: Negocio, nichoDoLead: string, base: string) => {
+    // só compara com a busca que está na tela, e só quem veio nela
+    const naBusca = buscado?.nicho === nichoDoLead && negocios.some((x) => x.id === n.id);
+    return linkDiagnostico(
+      base,
+      montarDadosDiagnostico(n, nichoDoLead, remetente, new Date(), naBusca
+        ? { comSite: negocios.filter((x) => !semSiteProprio(x.situacao)).length, total: negocios.length, raioKm: buscado.raioKm, lugar: buscado.regiao }
+        : null),
+    );
+  };
+
+  const acoesDiagnostico = (n: Negocio, nichoDoLead: string): AcoesDiagnostico => ({
+    link: semDadosDoGoogle(n) ? null : diagnosticoDe(n, nichoDoLead, PREVIA_PUBLICA || window.location.origin),
+    publico: !!PREVIA_PUBLICA,
+    semRemetente: !remetente.whatsapp.trim(),
+    incluir: comDiagnostico.has(n.id),
+    bloqueado: naoContatar.has(n.id),
+    onIncluir: (v) =>
+      setComDiagnostico((atual) => {
+        const novo = new Set(atual);
+        if (v) novo.add(n.id);
+        else novo.delete(n.id);
+        return novo;
+      }),
+  });
+
   function enviar(n: Negocio | Lead, nichoDoLead: string, regiaoDoLead: string) {
     const numero = melhorWhats(n);
     if (!numero || naoContatar.has(n.id)) return;
     if (!envios.podeMandar()) return setLimiteAviso(true);
     envios.registrar();
-    window.open(linkWhatsApp(numero, montarMensagem(n, nichoDoLead, modelo, previaDe(n, nichoDoLead))), "_blank");
+    const diagnostico =
+      PREVIA_PUBLICA && comDiagnostico.has(n.id) && !semDadosDoGoogle(n) ? diagnosticoDe(n, nichoDoLead, PREVIA_PUBLICA) : null;
+    const texto = montarMensagem(n, nichoDoLead, diagnostico ? modeloDiag : modelo, previaDe(n, nichoDoLead), diagnostico);
+    window.open(linkWhatsApp(numero, texto), "_blank");
     salvar([n], nichoDoLead, regiaoDoLead, "enviado");
   }
 
@@ -348,6 +389,9 @@ export default function RadarNegocios() {
               )}
             </div>
             {negocios.length > 0 && (
+              <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao="Situação do site" />
+            )}
+            {negocios.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-linha bg-painel/60 px-4 py-2.5 text-sm">
                 <span className="text-texto/60">Marcar:</span>
                 <button onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde"))))} className="text-texto/80 hover:text-fosforo">
@@ -388,12 +432,15 @@ export default function RadarNegocios() {
                   <Linha
                     key={n.id}
                     n={n}
+                    nicho={buscado?.nicho ?? ""}
+                    diagnostico={() => acoesDiagnostico(n, buscado?.nicho ?? "")}
                     indice={negocios.indexOf(n)}
                     ativo={selecionado === n.id}
                     salvo={naLista.has(n.id)}
                     marcado={marcados.has(n.id)}
                     bloqueado={naoContatar.has(n.id)}
                     onSelecionar={() => setSelecionado(n.id)}
+                    onDetalhes={() => setSelecionado(selecionado === n.id ? null : n.id)}
                     onMarcar={() => marcar(n.id)}
                     onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
                     onPrevia={() => buscado && abrirPrevia(n, buscado.nicho)}
@@ -441,6 +488,8 @@ export default function RadarNegocios() {
           onRemover={remover}
           onMensagem={(l) => enviar(l, l.nicho, l.regiao)}
           onRetorno={enviarRetorno}
+          onPrevia={(l) => abrirPrevia(l, l.nicho)}
+          diagnostico={(l) => acoesDiagnostico(l, l.nicho)}
         />
       ) : aba === "desempenho" ? (
         <Desempenho lista={lista} />
@@ -451,14 +500,25 @@ export default function RadarNegocios() {
       {editandoModelo && (
         <EditorModelo
           modelo={modelo}
-          previa={negocios[0] && buscado ? (t: string) => montarMensagem(negocios[0], buscado.nicho, t, previaDe(negocios[0], buscado.nicho)) : null}
+          modeloDiag={modeloDiag}
+          previa={
+            negocios[0] && buscado
+              ? (t, comDiag) =>
+                  montarMensagem(
+                    negocios[0], buscado.nicho, t, previaDe(negocios[0], buscado.nicho),
+                    comDiag ? diagnosticoDe(negocios[0], buscado.nicho, PREVIA_PUBLICA || window.location.origin) : null,
+                  )
+              : null
+          }
           remetente={remetente}
           limite={envios.limite}
-          onSalvar={(m, r, lim) => {
+          onSalvar={(m, md, r, lim) => {
             envios.setLimite(lim);
             setLimiteAviso(false);
             setModelo(m);
             localStorage.setItem(CHAVE_MODELO, m);
+            setModeloDiag(md);
+            localStorage.setItem(CHAVE_MODELO_DIAGNOSTICO, md);
             setRemetente(r);
             localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(r));
             setEditandoModelo(false);
@@ -482,10 +542,28 @@ function Bolinha({ cor }: { cor: Cor }) {
   return <span className={`mr-1 inline-block size-2 rounded-full align-middle ${FUNDO_COR[cor]}`} aria-hidden />;
 }
 
+type Ordem = "padrao" | "nota";
+
+function EscolhaOrdem({ valor, onChange, padrao }: { valor: Ordem; onChange: (o: Ordem) => void; padrao: string }) {
+  return (
+    <label className="mt-3 flex w-fit items-center gap-2 text-sm text-texto/60">
+      Ordenar por
+      <select
+        value={valor}
+        onChange={(e) => onChange(e.target.value as Ordem)}
+        className="cursor-pointer rounded-full border border-linha bg-painel px-3 py-1.5 text-sm text-texto outline-none focus-visible:border-fosforo/60"
+      >
+        <option value="padrao">{padrao}</option>
+        <option value="nota">Nota de oportunidade</option>
+      </select>
+    </label>
+  );
+}
+
 function Linha({
-  n, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onMarcar, onMensagem, onPrevia,
+  n, nicho, diagnostico, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onDetalhes, onMarcar, onMensagem, onPrevia,
 }: {
-  n: Negocio; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
+  n: Negocio; nicho: string; diagnostico: () => AcoesDiagnostico; onDetalhes: () => void; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
   onSelecionar: () => void; onMarcar: () => void; onMensagem: () => void; onPrevia: () => void;
 }) {
   const cor = corDe(n);
@@ -494,7 +572,7 @@ function Linha({
   return (
     <li
       onClick={onSelecionar}
-      className={`flex flex-col gap-3 border-l-2 px-4 py-4 transition sm:flex-row sm:items-center ${
+      className={`flex flex-col gap-3 border-l-2 px-4 py-4 transition sm:flex-row sm:flex-wrap sm:items-center ${
         cor === "verde" ? "border-l-fosforo/70" : cor === "laranja" ? "border-l-laranja/70" : cor === "vermelho" ? "border-l-vermelho/40" : "border-l-transparent"
       } ${ativo ? "bg-fosforo/[0.06]" : marcado ? "bg-fosforo/[0.03]" : "hover:bg-painel-claro"}`}
     >
@@ -521,6 +599,7 @@ function Linha({
         </p>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-texto/60">
           <span className={`rounded-md px-1.5 py-0.5 text-[12px] font-medium ${ESTILO_COR[cor]}`}>{rotulo}</span>
+          <SeloNota o={oportunidade(n, nicho)} aberto={ativo} onClick={onDetalhes} />
           {motivo && <span className={cor === "laranja" ? "text-laranja/90" : ""}>{motivo}</span>}
           <span className={n.tipoTelefone === "celular" ? "text-fosforo/80" : ""}>{ROTULO_TEL[n.tipoTelefone]}</span>
           {n.bairro && <span>{n.bairro}</span>}
@@ -528,7 +607,7 @@ function Linha({
         </p>
         <ContatosLinha n={n} />
       </div>
-      <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
         {n.googleUrl && (
           <a href={n.googleUrl} target="_blank" rel="noreferrer" title="Abrir no Google Maps" className={botaoRedondo}>
             G
@@ -542,21 +621,27 @@ function Linha({
         <button onClick={onPrevia} title="Ver a prévia de site para este negócio" className={`${botaoRedondo} w-auto px-3 text-[13px]`}>
           Prévia
         </button>
+        <BotaoDiagnostico aberto={ativo} onClick={onDetalhes} />
         <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
       </div>
+      {ativo && <Detalhes n={n} nicho={nicho} diagnostico={diagnostico()} />}
     </li>
   );
 }
 
 function MinhaLista({
-  lista, onStatus, onRemover, onMensagem, onRetorno,
+  lista, onStatus, onRemover, onMensagem, onRetorno, onPrevia, diagnostico,
 }: {
   lista: Lead[];
   onStatus: (id: string, s: StatusLead) => void;
   onRemover: (id: string) => void;
   onMensagem: (l: Lead) => void;
   onRetorno: (l: Lead) => void;
+  onPrevia: (l: Lead) => void;
+  diagnostico: (l: Lead) => AcoesDiagnostico;
 }) {
+  const [ordem, setOrdem] = useState<Ordem>("padrao");
+  const [aberto, setAberto] = useState<string | null>(null);
   const retornar = lista.filter((l) => precisaRetorno(l));
   const [ver, setVer] = useState<StatusLead | "todos" | "retorno">(() => (retornar.length ? "retorno" : "todos"));
   if (!lista.length)
@@ -565,6 +650,7 @@ function MinhaLista({
     ver === "retorno"
       ? [...retornar].sort((a, b) => (a.enviadoEm ?? a.salvoEm).localeCompare(b.enviadoEm ?? b.salvoEm))
       : [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
+  if (ordem === "nota") mostrados.sort(compararPorNota((l) => l.nicho, (l) => l.status === "nao_contatar"));
   return (
     <section className="mt-5">
       <div className="flex flex-wrap gap-1 text-sm">
@@ -588,6 +674,7 @@ function MinhaLista({
           Baixar planilha
         </button>
       </div>
+      <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao={ver === "retorno" ? "Mais tempo sem resposta" : "Salvos por último"} />
       {ver === "retorno" && (
         <p className="mt-4 max-w-2xl text-sm text-texto/60">
           Estes receberam mensagem há {DIAS_TEXTO} ou mais e não responderam. O botão Retorno abre o WhatsApp com uma segunda
@@ -601,9 +688,10 @@ function MinhaLista({
           {mostrados.map((l) => {
             const atrasado = precisaRetorno(l);
             const bloqueado = l.status === "nao_contatar";
+            const detalhar = () => setAberto(aberto === l.id ? null : l.id);
             return (
-              <li key={l.id} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center ${bloqueado ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1">
+              <li key={l.id} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center ${bloqueado ? "opacity-60" : ""}`}>
+                <div className="min-w-0 flex-1 sm:basis-72">
                   <p className="truncate font-medium">
                     {l.nome}
                     {!l.endereco && l.googleUrl && (
@@ -612,8 +700,9 @@ function MinhaLista({
                       </a>
                     )}
                   </p>
-                  <p className="mt-1 text-[13px] text-texto/60">
-                    {l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-texto/60">
+                    <span>{l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}</span>
+                    <SeloNota o={oportunidade(l, l.nicho)} aberto={aberto === l.id} onClick={detalhar} />
                   </p>
                   {l.status === "enviado" && (
                     <p className={`mt-1 text-[13px] ${atrasado ? "text-ambar" : "text-texto/50"}`}>
@@ -632,6 +721,15 @@ function MinhaLista({
                   >
                     {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
                   </select>
+                  <button
+                    onClick={() => onPrevia(l)}
+                    disabled={semDadosDoGoogle(l)}
+                    title="Ver a prévia de site para este negócio"
+                    className={`${botaoRedondo} w-auto px-3 text-[13px] disabled:text-texto/40`}
+                  >
+                    Prévia
+                  </button>
+                  <BotaoDiagnostico aberto={aberto === l.id} onClick={detalhar} />
                   {atrasado ? (
                     <button
                       onClick={() => onRetorno(l)}
@@ -646,6 +744,7 @@ function MinhaLista({
                   )}
                   <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
                 </div>
+                {aberto === l.id && <Detalhes n={l} nicho={l.nicho} diagnostico={diagnostico(l)} />}
               </li>
             );
           })}
@@ -798,26 +897,30 @@ function Varridos({
 const DIAS_TEXTO = `${DIAS_PARA_RETORNO} dias`;
 
 function EditorModelo({
-  modelo, previa, remetente, limite, onSalvar, onFechar,
+  modelo, modeloDiag, previa, remetente, limite, onSalvar, onFechar,
 }: {
-  modelo: string; previa: ((t: string) => string) | null; remetente: Remetente; limite: number;
-  onSalvar: (m: string, r: Remetente, limite: number) => void; onFechar: () => void;
+  modelo: string; modeloDiag: string; previa: ((t: string, comDiagnostico: boolean) => string) | null; remetente: Remetente; limite: number;
+  onSalvar: (m: string, comDiagnostico: string, r: Remetente, limite: number) => void; onFechar: () => void;
 }) {
-  const [texto, setTexto] = useState(modelo);
+  const [textos, setTextos] = useState({ padrao: modelo, diagnostico: modeloDiag });
+  const [qual, setQual] = useState<"padrao" | "diagnostico">("padrao");
+  const texto = textos[qual];
+  const setTexto = (t: string) => setTextos({ ...textos, [qual]: t });
   const [quem, setQuem] = useState(remetente);
   const [lim, setLim] = useState(String(limite));
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-fundo/80 backdrop-blur-sm p-4" onClick={onFechar}>
+    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-fundo/80 backdrop-blur-sm p-4" onClick={onFechar}>
       <div className="w-full max-w-2xl rounded-2xl border border-linha bg-painel p-5" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-medium">Sua mensagem</h2>
         <p className="mt-1 text-sm text-texto/60">
-          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.)
-          e {"{previa}"} (o link da prévia de site, quando ela está publicada). Para as mensagens não saírem todas iguais,
+          Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.),{" "}
+          {"{previa}"} (o link da prévia de site, quando ela está publicada) e {"{diagnostico}"} (o link do diagnóstico, quando
+          você marca “Incluir na mensagem”). Para as mensagens não saírem todas iguais,
           escreva opções entre colchetes, como [Oi|Olá]: cada negócio recebe uma delas.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-texto/70">
-            Seu nome na prévia
+            Seu nome na prévia e no diagnóstico
             <input
               value={quem.nome}
               onChange={(e) => setQuem({ ...quem, nome: e.target.value })}
@@ -826,7 +929,7 @@ function EditorModelo({
             />
           </label>
           <label className="block text-sm text-texto/70">
-            Seu WhatsApp (o cliente fala com você pela prévia)
+            Seu WhatsApp (o cliente fala com você por eles)
             <input
               value={quem.whatsapp}
               onChange={(e) => setQuem({ ...quem, whatsapp: e.target.value })}
@@ -845,7 +948,12 @@ function EditorModelo({
             />
           </label>
         </div>
+        <div className="mt-4 flex w-fit flex-wrap gap-1 rounded-2xl border border-linha p-1 text-sm">
+          <Aba ativa={qual === "padrao"} onClick={() => setQual("padrao")}>Mensagem normal</Aba>
+          <Aba ativa={qual === "diagnostico"} onClick={() => setQual("diagnostico")}>Com diagnóstico e prévia</Aba>
+        </div>
         <textarea
+          aria-label="Texto da mensagem"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={10}
@@ -854,14 +962,14 @@ function EditorModelo({
         {previa && (
           <div className="mt-3">
             <p className="text-xs text-texto/45">Como fica para o primeiro resultado:</p>
-            <p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-fosforo/[0.07] p-3 text-sm text-texto/80">{previa(texto)}</p>
+            <p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-fosforo/[0.07] p-3 text-sm text-texto/80">{previa(texto, qual === "diagnostico")}</p>
           </div>
         )}
         <div className="mt-4 flex justify-between gap-2">
-          <button onClick={() => setTexto(MODELO_PADRAO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
+          <button onClick={() => setTexto(qual === "padrao" ? MODELO_PADRAO : MODELO_DIAGNOSTICO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
           <div className="flex gap-2">
             <button onClick={onFechar} className="rounded-full px-4 py-2 text-sm text-texto/70">Cancelar</button>
-            <button onClick={() => onSalvar(texto, quem, Number(lim))} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
+            <button onClick={() => onSalvar(textos.padrao, textos.diagnostico, quem, Number(lim))} className="rounded-full bg-fosforo px-4 py-2 text-sm font-semibold text-fundo">Salvar</button>
           </div>
         </div>
       </div>
@@ -871,6 +979,19 @@ function EditorModelo({
 
 const botaoRedondo =
   "grid size-9 place-items-center rounded-full border border-linha bg-painel text-sm text-texto/80 transition hover:bg-painel-claro disabled:text-fosforo";
+
+function BotaoDiagnostico({ aberto, onClick }: { aberto: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-expanded={aberto}
+      title="Ver os motivos da nota e o diagnóstico para o cliente"
+      className={`${botaoRedondo} w-auto px-3 text-[13px] ${aberto ? "border-fosforo/50" : ""}`}
+    >
+      Diagnóstico
+    </button>
+  );
+}
 
 function BotaoMensagem({ disponivel, bloqueado = false, onClick }: { disponivel: boolean; bloqueado?: boolean; onClick: () => void }) {
   return (

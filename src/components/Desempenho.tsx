@@ -1,10 +1,19 @@
 "use client";
 import { useState } from "react";
 import { agrupar, bairroDe, contar, taxa, type LinhaGrupo } from "@/lib/desempenho";
+import { oportunidade } from "@/lib/oportunidade";
 import type { Lead } from "@/lib/tipos";
 
+type Por = "nicho" | "bairro" | "faixa";
+const TITULO: Record<Por, string> = { nicho: "Nicho", bairro: "Bairro", faixa: "Faixa da nota" };
+const CHAVE: Record<Por, (l: Lead) => string> = {
+  nicho: (l) => l.nicho,
+  bairro: bairroDe,
+  faixa: (l) => oportunidade(l, l.nicho).faixa,
+};
+
 export default function Desempenho({ lista }: { lista: Lead[] }) {
-  const [por, setPor] = useState<"nicho" | "bairro">("nicho");
+  const [por, setPor] = useState<Por>("nicho");
   const total = contar(lista);
   if (!total.chamados)
     return (
@@ -12,7 +21,7 @@ export default function Desempenho({ lista }: { lista: Lead[] }) {
         Ainda não há o que medir. Mande mensagens pela Minha lista e marque quem respondeu e quem fechou: os números aparecem aqui.
       </p>
     );
-  const linhas = por === "nicho" ? agrupar(lista, (l) => l.nicho) : agrupar(lista, bairroDe);
+  const linhas = agrupar(lista, CHAVE[por]);
   const maior = Math.max(...linhas.map((g) => g.chamados), 1);
   const resp = taxa(total.responderam, total.chamados);
   const fech = taxa(total.fechados, total.chamados);
@@ -29,7 +38,7 @@ export default function Desempenho({ lista }: { lista: Lead[] }) {
       <div className="mt-8 flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-lg font-semibold tracking-tight">Onde está dando certo</h2>
         <div className="flex gap-1 rounded-full border border-linha p-1 text-sm">
-          {(["nicho", "bairro"] as const).map((p) => (
+          {(["nicho", "bairro", "faixa"] as const).map((p) => (
             <button
               key={p}
               onClick={() => setPor(p)}
@@ -45,7 +54,7 @@ export default function Desempenho({ lista }: { lista: Lead[] }) {
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="border-b border-linha text-left text-[13px] text-texto/55">
-              <th className="px-4 py-3 font-normal">{por === "nicho" ? "Nicho" : "Bairro"}</th>
+              <th className="px-4 py-3 font-normal">{TITULO[por]}</th>
               <th className="px-4 py-3 font-normal">Chamados</th>
               <th className="px-4 py-3 text-right font-normal">Responderam</th>
               <th className="px-4 py-3 text-right font-normal">Fecharam</th>
@@ -59,6 +68,7 @@ export default function Desempenho({ lista }: { lista: Lead[] }) {
       </div>
       <p className="mt-3 text-xs text-texto/45">
         Conta como chamado quem recebeu mensagem pelo app. Respondeu é quem você marcou como Respondeu ou Fechado.
+        {por === "faixa" && " A faixa é calculada com os dados que a lista tem hoje, não com os do dia do envio."}
       </p>
     </section>
   );
