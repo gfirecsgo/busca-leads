@@ -15,7 +15,7 @@ import Carta from "./Carta";
 import { Cartoes, Destaques, Etapas } from "./Painel";
 import Detalhes, { SeloNota, type AcoesDiagnostico } from "./Oportunidade";
 import { chamarApi } from "@/lib/api";
-import { juntarMensagem, useSincronia, type Mensagem } from "@/lib/preferencias";
+import { dataDaMudanca, juntarMensagem, useSincronia, type Mensagem } from "@/lib/preferencias";
 import FormularioEntrar from "./Entrar";
 import { sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
@@ -211,6 +211,7 @@ export default function RadarNegocios() {
     localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(m.remetente));
     setLimite(m.limite);
     if (m.atualizadoEm) localStorage.setItem(CHAVE_MENSAGEM_EM, m.atualizadoEm);
+    else localStorage.removeItem(CHAVE_MENSAGEM_EM);
   }, [setLimite]);
   const subirMensagem = useSincronia(userId, "mensagem", lerMensagem, juntarMensagem, guardarMensagem);
 
@@ -593,7 +594,7 @@ export default function RadarNegocios() {
           remetente={remetente}
           limite={envios.limite}
           onSalvar={(m, md, r, lim) => {
-            guardarMensagem({ modelo: m, modeloDiag: md, remetente: r, limite: limiteValido(lim), atualizadoEm: new Date().toISOString() });
+            guardarMensagem({ modelo: m, modeloDiag: md, remetente: r, limite: limiteValido(lim), atualizadoEm: dataDaMudanca(userId) });
             subirMensagem();
             setLimiteAviso(false);
             setEditandoModelo(false);
