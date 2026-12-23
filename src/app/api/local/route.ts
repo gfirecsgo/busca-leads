@@ -1,3 +1,4 @@
+import { soDono } from "@/lib/dono";
 import { negociosDemo } from "@/lib/demo";
 import { acharLocal, type Local } from "@/lib/local";
 
@@ -5,7 +6,7 @@ import { acharLocal, type Local } from "@/lib/local";
  * Só acha o centro do bairro (OpenStreetMap, grátis). O app usa isso antes de
  * buscar no Google, para avisar quando a área já foi varrida.
  */
-export async function POST(req: Request) {
+export const POST = soDono(async (req) => {
   const { regiao } = (await req.json()) as { regiao?: string };
   if (!regiao?.trim()) return Response.json({ erro: "Digite o bairro e a cidade." }, { status: 400 });
 
@@ -30,4 +31,4 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ erro: "Não consegui achar o bairro agora. Tente de novo em alguns segundos." }, { status: 502 });
   }
-}
+});

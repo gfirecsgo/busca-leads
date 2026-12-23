@@ -1,4 +1,5 @@
 import type { Contatos } from "@/lib/tipos";
+import { soDono } from "@/lib/dono";
 import { baixar, urlSegura } from "@/lib/baixar";
 import { extrairContatos, linkContato } from "@/lib/extrair";
 import { avaliarSite } from "@/lib/qualidade";
@@ -38,10 +39,10 @@ async function enriquecer(site: string): Promise<Contatos> {
   }
 }
 
-export async function POST(req: Request) {
+export const POST = soDono(async (req) => {
   const { sites } = (await req.json()) as { sites?: { id: string; url: string }[] };
   if (!Array.isArray(sites)) return Response.json({ erro: "Nada para ler." }, { status: 400 });
   const lista = sites.slice(0, 20);
   const resultados = await Promise.all(lista.map(async (s) => [s.id, await enriquecer(s.url)] as const));
   return Response.json({ contatos: Object.fromEntries(resultados) });
-}
+});

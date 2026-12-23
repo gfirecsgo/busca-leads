@@ -1,4 +1,5 @@
 import type { Negocio } from "@/lib/tipos";
+import { soDono } from "@/lib/dono";
 import { classificarSite, classificarTelefone } from "@/lib/classificar";
 import { negociosDemo } from "@/lib/demo";
 import { distanciaKm, quadradoEmVolta, raioValido } from "@/lib/geo";
@@ -42,7 +43,7 @@ function bairroDe(c: Componente[] = []) {
   );
 }
 
-export async function POST(req: Request) {
+export const POST = soDono(async (req) => {
   const corpo = (await req.json()) as { nicho?: string; regiao?: string; raioKm?: number };
   const { nicho, regiao } = corpo;
   const raioKm = raioValido(corpo.raioKm);
@@ -132,4 +133,4 @@ export async function POST(req: Request) {
     });
 
   return Response.json({ demo: false, negocios, centro, raioKm });
-}
+});

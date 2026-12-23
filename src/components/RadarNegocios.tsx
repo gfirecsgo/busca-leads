@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Mapa, { MapaVarridos, PINO } from "./Mapa";
 import Desempenho from "./Desempenho";
 import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
@@ -14,12 +14,15 @@ import { compararPorNota, oportunidade, semDadosDoGoogle } from "@/lib/oportunid
 import Carta from "./Carta";
 import { Cartoes, Destaques, Etapas } from "./Painel";
 import Detalhes, { SeloNota, type AcoesDiagnostico } from "./Oportunidade";
-import { entrarPorEmail, sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
+import { chamarApi } from "@/lib/api";
+import { juntarMensagem, useSincronia, type Mensagem } from "@/lib/preferencias";
+import FormularioEntrar from "./Entrar";
+import { sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
 import ContatosLinha, { melhorWhats } from "./Contatos";
 import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
 import type { Local } from "@/lib/local";
-import { useEnvios } from "@/lib/envios";
+import { limiteValido, useEnvios } from "@/lib/envios";
 import { baixarPlanilha } from "@/lib/planilha";
 
 const STATUS: { v: StatusLead; r: string }[] = [
@@ -38,11 +41,37 @@ const ATALHOS = ["Dentista", "Barbearia", "Salão de beleza", "Clínica de esté
 /** Endereço público onde a prévia abre no celular do cliente. Sem ele, a prévia só abre aqui. */
 const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
 const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
+/** Quando a mensagem foi mudada por último, para saber qual aparelho tem a versão mais nova. */
+const CHAVE_MENSAGEM_EM = "radar-negocios:mensagem-em";
+
+const lerRemetente = (): Remetente => {
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_REMETENTE) || "") as Remetente;
+  } catch {
+    return { nome: "", whatsapp: "" };
+  }
+};
+
+/** O que está salvo neste navegador; null se você nunca mudou nada aqui. */
+function lerMensagem(): Mensagem | null {
+  const modelo = localStorage.getItem(CHAVE_MODELO) ?? localStorage.getItem(CHAVE_MODELO_ANTIGA);
+  const modeloDiag = localStorage.getItem(CHAVE_MODELO_DIAGNOSTICO);
+  if (modelo === null && modeloDiag === null && localStorage.getItem(CHAVE_REMETENTE) === null) return null;
+  return {
+    modelo: modelo ?? MODELO_PADRAO,
+    modeloDiag: modeloDiag ?? MODELO_DIAGNOSTICO,
+    remetente: lerRemetente(),
+    limite: limiteValido(localStorage.getItem("radar-negocios:limite-diario") ?? undefined),
+    atualizadoEm: localStorage.getItem(CHAVE_MENSAGEM_EM) ?? undefined,
+  };
+}
 
 /** "Failed to fetch" (e parecidos) quer dizer que o app não respondeu: quase sempre a janela do servidor foi fechada. */
 function textoDoErro(e: unknown) {
   if (e instanceof TypeError || /failed to fetch|networkerror|load failed|fetch failed/i.test(String((e as Error)?.message)))
-    return "O app não respondeu. Ele pode ter sido desligado. Abra de novo pelo atalho Radar de Negócios, na Área de Trabalho, e tente a busca outra vez.";
+    return !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)
+      ? "O app não respondeu. Veja a sua internet e tente de novo."
+      : "O app não respondeu. Ele pode ter sido desligado. Abra de novo pelo atalho Radar de Negócios, na Área de Trabalho, e tente a busca outra vez.";
   return (e as Error)?.message || "Não deu certo. Tente de novo.";
 }
 
@@ -72,11 +101,11 @@ export default function RadarNegocios() {
   /** negócios em que você escolheu mandar o diagnóstico junto da mensagem */
   const [comDiagnostico, setComDiagnostico] = useState<Set<string>>(new Set());
   const [ordem, setOrdem] = useState<Ordem>("padrao");
-  const { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem } = useMinhaLista();
+  const { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem, userId } = useMinhaLista();
   const naLista = useMemo(() => new Set(lista.map((l) => l.id)), [lista]);
-  const { historico, registrar, apagar } = useVarreduras();
+  const { historico, registrar, apagar } = useVarreduras(userId);
   const naoContatar = useMemo(() => new Set(lista.filter((l) => l.status === "nao_contatar").map((l) => l.id)), [lista]);
-  const envios = useEnvios();
+  const envios = useEnvios(userId);
   const [limiteAviso, setLimiteAviso] = useState(false);
   const qtdRetorno = useMemo(() => lista.filter((l) => precisaRetorno(l)).length, [lista]);
 
@@ -89,21 +118,13 @@ export default function RadarNegocios() {
     try {
       if (!mesmoAssim) {
         // acha o centro de graça e confere se essa área já foi varrida, antes de gastar uma busca do Google
-        const l = await fetch("/api/local", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ regiao }),
-        });
+        const l = await chamarApi("/api/local", { regiao });
         const jl = await l.json();
         if (!l.ok) throw new Error(jl.erro ?? "Não deu certo. Tente de novo.");
         const repetida = acharRepetida(historico, nicho, jl.centro, raioKm);
         if (repetida) return setAviso(repetida);
       }
-      const r = await fetch("/api/buscar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nicho, regiao, raioKm }),
-      });
+      const r = await chamarApi("/api/buscar", { nicho, regiao, raioKm });
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro ?? "Não deu certo. Tente de novo.");
       // verde (sem site) primeiro, depois laranja (site fraco), por fim quem tem site; dentro de cada cor, mais avaliações
@@ -142,11 +163,8 @@ export default function RadarNegocios() {
     const sites = lista.filter((n) => n.site).map((n) => ({ id: n.id, url: n.site! }));
     if (!sites.length) return;
     try {
-      const r = await fetch("/api/enriquecer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sites }),
-      });
+      const r = await chamarApi("/api/enriquecer", { sites });
+      if (!r.ok) throw new Error(`leitura dos sites: ${r.status}`);
       const { contatos } = (await r.json()) as { contatos: Record<string, Contatos> };
       setNegocios((atual) => atual.map((n) => (contatos[n.id] ? { ...n, contatos: contatos[n.id] } : n)));
     } catch {
@@ -180,13 +198,21 @@ export default function RadarNegocios() {
     setMarcados(new Set());
   }
 
-  const [remetente, setRemetente] = useState<Remetente>(() => {
-    try {
-      return JSON.parse((typeof window !== "undefined" && localStorage.getItem(CHAVE_REMETENTE)) || "") as Remetente;
-    } catch {
-      return { nome: "", whatsapp: "" };
-    }
-  });
+  const [remetente, setRemetente] = useState<Remetente>(() =>
+    typeof window === "undefined" ? { nome: "", whatsapp: "" } : lerRemetente(),
+  );
+  const { setLimite } = envios;
+  const guardarMensagem = useCallback((m: Mensagem) => {
+    setModelo(m.modelo);
+    localStorage.setItem(CHAVE_MODELO, m.modelo);
+    setModeloDiag(m.modeloDiag);
+    localStorage.setItem(CHAVE_MODELO_DIAGNOSTICO, m.modeloDiag);
+    setRemetente(m.remetente);
+    localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(m.remetente));
+    setLimite(m.limite);
+    if (m.atualizadoEm) localStorage.setItem(CHAVE_MENSAGEM_EM, m.atualizadoEm);
+  }, [setLimite]);
+  const subirMensagem = useSincronia(userId, "mensagem", lerMensagem, juntarMensagem, guardarMensagem);
 
   const previaDe = (n: Negocio, nichoDoLead: string, base = PREVIA_PUBLICA) =>
     base ? linkPrevia(base, montarDadosPrevia(n, nichoDoLead, remetente)) : null;
@@ -567,14 +593,9 @@ export default function RadarNegocios() {
           remetente={remetente}
           limite={envios.limite}
           onSalvar={(m, md, r, lim) => {
-            envios.setLimite(lim);
+            guardarMensagem({ modelo: m, modeloDiag: md, remetente: r, limite: limiteValido(lim), atualizadoEm: new Date().toISOString() });
+            subirMensagem();
             setLimiteAviso(false);
-            setModelo(m);
-            localStorage.setItem(CHAVE_MODELO, m);
-            setModeloDiag(md);
-            localStorage.setItem(CHAVE_MODELO_DIAGNOSTICO, md);
-            setRemetente(r);
-            localStorage.setItem(CHAVE_REMETENTE, JSON.stringify(r));
             setEditandoModelo(false);
           }}
           onFechar={() => setEditandoModelo(false)}
@@ -801,9 +822,6 @@ function MinhaLista({
 
 function Nuvem({ estado, email }: { estado: EstadoNuvem; email: string | null }) {
   const [aberto, setAberto] = useState(false);
-  const [texto, setTexto] = useState("");
-  const [enviado, setEnviado] = useState(false);
-  const [falha, setFalha] = useState<string | null>(null);
   if (estado === "desligada") return null;
 
   if (estado !== "fora") {
@@ -836,41 +854,9 @@ function Nuvem({ estado, email }: { estado: EstadoNuvem; email: string | null })
         Salvar a lista na nuvem
       </button>
       {aberto && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setFalha(null);
-            try {
-              await entrarPorEmail(texto.trim());
-              setEnviado(true);
-            } catch (err) {
-              setFalha((err as Error).message);
-            }
-          }}
-          className="absolute right-0 z-20 mt-2 w-80 rounded-caixa border border-linha bg-painel p-4 text-texto shadow-2xl"
-        >
-          {enviado ? (
-            <p className="text-sm text-texto/80">
-              Mandei um link para <b>{texto}</b>. Abra o e-mail neste computador e clique no link para entrar.
-            </p>
-          ) : (
-            <>
-              <label className="block text-sm text-texto/70" htmlFor="email-nuvem">
-                Seu e-mail. Você recebe um link para entrar, sem senha.
-              </label>
-              <input
-                id="email-nuvem"
-                type="email"
-                required
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                className="mt-2 w-full rounded-botao border border-linha bg-fundo px-3 py-2.5 text-base outline-none focus:border-acento/60"
-              />
-              {falha && <p className="mt-2 text-sm text-ambar">{falha}</p>}
-              <button className="mt-3 w-full rounded-botao bg-acento px-4 py-2 text-sm font-semibold text-tinta">Mandar o link</button>
-            </>
-          )}
-        </form>
+        <div className="absolute right-0 z-20 mt-2 w-80 rounded-caixa border border-linha bg-painel p-4 text-texto shadow-2xl">
+          <FormularioEntrar botao="rounded-botao bg-acento px-4 py-2 text-sm font-semibold text-tinta" />
+        </div>
       )}
     </div>
   );
@@ -1090,7 +1076,7 @@ function Etiqueta({ ativa, onClick, children }: { ativa: boolean; onClick: () =>
   );
 }
 
-function Marca() {
+export function Marca() {
   return (
     <svg viewBox="0 0 48 48" className="size-8 shrink-0" aria-hidden>
       <rect width="48" height="48" rx="12" fill="#1c6a50" />

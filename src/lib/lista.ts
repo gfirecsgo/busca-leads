@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { Lead, Negocio, StatusLead } from "./tipos";
+import { aoVoltar } from "./preferencias";
 import { mesclar, nuvem, paraNuvem, type LinhaNuvem } from "./nuvem";
 
 const CHAVE = "radar-negocios:lista";
@@ -74,6 +75,7 @@ export function useMinhaLista() {
       return;
     }
     void sincronizar();
+    return aoVoltar(() => void sincronizar());
   }, [userId, sincronizar]);
 
   const gravar = useCallback(
@@ -137,7 +139,7 @@ export function useMinhaLista() {
 
   const remover = useCallback((id: string) => gravar((l) => l.filter((x) => x.id !== id)), [gravar]);
 
-  return { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem: { estado, email: sessao?.user.email ?? null, sincronizar } };
+  return { lista, salvar, mudarStatus, marcarRetorno, remover, nuvem: { estado, email: sessao?.user.email ?? null, sincronizar }, userId };
 }
 
 /** Manda o link de entrada para o e-mail. Abrir o link no mesmo navegador entra no app. */
