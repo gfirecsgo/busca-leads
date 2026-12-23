@@ -5,12 +5,13 @@ import { oportunidade } from "@/lib/oportunidade";
 import { ROTULO_COR, corDe, motivoDaCor } from "@/lib/qualidade";
 import type { Negocio } from "@/lib/tipos";
 import ContatosLinha from "./Contatos";
+import { Anel } from "./Painel";
 import Detalhes, { type AcoesDiagnostico } from "./Oportunidade";
 
-const TEXTO_COR = { verde: "text-fosforo", laranja: "text-laranja", vermelho: "text-vermelho", cinza: "text-texto/70" };
+const TEXTO_COR = { verde: "text-verde", laranja: "text-laranja", vermelho: "text-vermelho", cinza: "text-texto/70" };
 
 /**
- * A carta do negócio escolhido. No computador ela fica embaixo do mapa, na coluna da direita;
+ * A carta do negócio escolhido. No computador ela abre na coluna da direita, por cima da lista;
  * no celular ela sobe de baixo e o mapa fica preso no alto. O mapa nunca some.
  */
 export default function Carta({
@@ -54,14 +55,14 @@ export default function Carta({
       ref={caixa}
       tabIndex={-1}
       aria-label={`Detalhes de ${n.nome}`}
-      className="carta-entra overflow-y-auto overscroll-contain border-linha bg-painel outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:h-[66dvh] max-lg:rounded-t-[22px] max-lg:border-t lg:min-h-0 lg:flex-1 lg:rounded-[22px] lg:border"
+      className="carta-entra painel rola overflow-y-auto overscroll-contain outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:h-[66dvh] max-lg:rounded-b-none lg:absolute lg:inset-0"
     >
-      <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-linha bg-painel px-5 py-4">
+      <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-linha bg-[#17503c] px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-xl font-semibold leading-tight">{n.nome}</h2>
-          <p className="mt-1 text-[13px] text-texto/65">
+          <h2 className="font-display text-xl font-bold leading-tight">{n.nome}</h2>
+          <p className="mt-1 text-[13px] text-texto/80">
             {[nicho, n.bairro].filter(Boolean).join(", ")}
-            {n.nota && <span className="ml-2 whitespace-nowrap">★ {n.nota.toLocaleString("pt-BR")} ({n.avaliacoes})</span>}
+            {n.nota && <span className="block">{n.nota.toLocaleString("pt-BR")} de 5 ({n.avaliacoes} avaliações)</span>}
           </p>
         </div>
         <div className="flex shrink-0 gap-1">
@@ -72,12 +73,10 @@ export default function Carta({
       </header>
 
       <div className="px-5 pb-6 pt-4">
-        <div className="flex items-end justify-between gap-4">
-          <p className="font-display font-semibold leading-none">
-            <span className="text-5xl tabular-nums">{o.nota}</span>
-            <span className="ml-2 text-lg text-texto/75">{o.faixa}</span>
-          </p>
-          <p className={`text-right text-sm ${TEXTO_COR[cor]}`}>
+        <div className="flex items-center gap-4">
+          <Anel o={o} tamanho={92} />
+          <p className="font-display text-xl font-bold capitalize">{o.faixa}</p>
+          <p className={`ml-auto text-right text-sm ${TEXTO_COR[cor]}`}>
             {cor === "verde" ? ROTULO_SITUACAO[n.situacao] : ROTULO_COR[cor]}
             {motivo && <span className="block text-[13px] text-texto/65">{motivo}</span>}
           </p>
@@ -102,6 +101,6 @@ export default function Carta({
 }
 
 const botaoIcone =
-  "grid size-9 place-items-center rounded-full border border-linha text-lg leading-none text-texto/80 transition-colors hover:border-texto/40 hover:text-texto disabled:opacity-30";
+  "grid size-9 place-items-center rounded-botao border border-linha bg-fundo/60 text-lg leading-none transition-colors hover:border-acento/60 disabled:opacity-35";
 const botaoTexto =
-  "rounded-full border border-linha px-4 py-2 text-sm text-texto/85 transition-colors hover:border-texto/40 hover:text-texto";
+  "rounded-botao border border-linha px-4 py-2 text-sm text-texto/85 transition-colors hover:border-texto/40 hover:text-texto";

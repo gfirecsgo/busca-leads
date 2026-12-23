@@ -5,7 +5,7 @@
 Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios no computador: resultados com cores e o radar com os pinos" width="100%">
+  <img src="docs/previa.png" alt="Radar de Negócios no computador: busca, resumo, mapa com os pinos e a carta de um negócio com a nota" width="100%">
 </p>
 
 ## O que o app faz

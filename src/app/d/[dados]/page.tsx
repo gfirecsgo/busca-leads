@@ -41,13 +41,17 @@ function Relatorio({ d }: { d: DadosDiagnostico }) {
         </p>
       </aside>
 
-      <main className="mx-auto max-w-3xl px-5 pb-16 pt-10 sm:pt-14">
-        <p className="text-[15px] text-texto/65">{d.b ? `${d.c} em ${d.b}` : d.c}</p>
-        <h1 className="mt-2 break-words font-display text-[clamp(2rem,7vw,3.25rem)] font-semibold leading-[1.05] tracking-tight [text-wrap:balance]">
-          {d.n}
-        </h1>
-        <p className="mt-3 text-sm text-texto/60">Analisado em {d.q.split("-").reverse().join("/")}</p>
+      <header className="border-b border-linha bg-[linear-gradient(160deg,#1a6148,#0e3527)] pb-9 pt-10 sm:pb-12 sm:pt-16">
+        <div className="mx-auto max-w-3xl px-5">
+          <p className="text-[15px]">{d.b ? `${d.c} em ${d.b}` : d.c}</p>
+          <h1 className="mt-2 break-words font-display text-[clamp(2rem,7vw,3.5rem)] font-bold leading-[1.05] tracking-tight [text-wrap:balance]">
+            {d.n}
+          </h1>
+          <p className="mt-4 text-sm">Analisado em {d.q.split("-").reverse().join("/")}</p>
+        </div>
+      </header>
 
+      <main className="mx-auto max-w-3xl px-5 pb-16">
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Como está hoje</h2>
           <p className="mt-3 text-lg">{situacao.titulo}</p>
@@ -77,13 +81,13 @@ function Relatorio({ d }: { d: DadosDiagnostico }) {
 
         <div className="mt-9 flex flex-wrap gap-3">
           {falar && (
-            <a href={falar} className="rounded-xl bg-fosforo px-6 py-3.5 font-semibold text-fundo transition hover:brightness-110">
+            <a href={falar} className="botao-ouro px-6 py-3.5 font-bold">
               Falar no WhatsApp
             </a>
           )}
           <a
             href={previaDoDiagnostico(d)}
-            className="rounded-xl border border-linha px-6 py-3.5 font-medium transition hover:border-fosforo/50 hover:bg-painel"
+            className="rounded-botao border border-linha px-6 py-3.5 font-medium transition hover:border-acento/50 hover:bg-painel"
           >
             Ver uma prévia de site
           </a>

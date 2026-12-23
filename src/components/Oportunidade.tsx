@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { comSinal, oportunidade, SINAIS, type Motivo, type Oportunidade } from "@/lib/oportunidade";
 import type { Negocio } from "@/lib/tipos";
+import { Anel } from "./Painel";
 
-/** A nota na linha do negócio. Cor neutra de propósito: verde, laranja e vermelho são só da situação do site. */
+/** A nota na linha do negócio, em anel. */
 export function SeloNota({ o, aberto, onClick }: { o: Oportunidade; aberto: boolean; onClick: () => void }) {
   return (
     <button
@@ -13,10 +14,10 @@ export function SeloNota({ o, aberto, onClick }: { o: Oportunidade; aberto: bool
       }}
       aria-expanded={aberto}
       title="Nota de oportunidade: ver os motivos"
-      className="flex items-baseline gap-1.5 rounded-md border border-texto/25 px-2 py-0.5 text-[12px] text-texto/85 transition hover:border-texto/50"
+      className="flex flex-col items-center gap-0.5 text-xs text-texto/75 hover:text-texto"
     >
-      <span>Nota</span>
-      <b className="font-display text-sm font-semibold tabular-nums text-texto">{o.nota}</b>
+      <span className="sr-only">Nota</span>
+      <Anel o={o} />
       <span>{o.faixa}</span>
     </button>
   );
@@ -51,7 +52,7 @@ export default function Detalhes({
   };
   const ajustes = o.motivos.filter((m) => m.parte === "ajuste");
   return (
-    <div className={solto ? "text-sm" : "basis-full rounded-xl border border-linha bg-fundo/60 p-4 text-sm"} onClick={(e) => e.stopPropagation()}>
+    <div className={solto ? "text-sm" : "basis-full rounded-botao border border-linha bg-fundo/60 p-4 text-sm"} onClick={(e) => e.stopPropagation()}>
       <div className={`grid gap-5 ${solto ? "" : "sm:grid-cols-2"}`}>
         <Grupo titulo="Necessidade" total={o.necessidade} motivos={o.motivos.filter((m) => m.parte === "necessidade")} vazio="nada medido ainda" />
         <Grupo titulo="Contato e chance de fechar" total={o.contato} motivos={o.motivos.filter((m) => m.parte === "contato")} vazio="nenhum sinal encontrado" />
@@ -81,7 +82,7 @@ export default function Detalhes({
                   checked={d.incluir}
                   disabled={!d.publico || d.bloqueado}
                   onChange={(e) => d.onIncluir(e.target.checked)}
-                  className="size-5 accent-[#39ff88]"
+                  className="size-5 accent-acento"
                 />
                 Incluir na mensagem do WhatsApp
               </label>
@@ -108,7 +109,7 @@ export default function Detalhes({
 }
 
 const botao =
-  "rounded-full border border-linha bg-painel px-4 py-2 text-sm text-texto/85 transition hover:bg-painel-claro disabled:opacity-40";
+  "rounded-botao border border-linha bg-painel px-4 py-2 text-sm text-texto/85 transition hover:bg-painel-claro disabled:opacity-40";
 
 const Pontos = ({ v }: { v: number }) => (
   <b className="mr-1.5 inline-block w-8 shrink-0 text-right font-semibold tabular-nums text-texto">{comSinal(v)}</b>

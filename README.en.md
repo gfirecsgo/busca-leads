@@ -7,7 +7,7 @@ Find local businesses that still don't have a website, and send them a ready-mad
 The app's interface is in Brazilian Portuguese, and it is built for Brazil (phone numbers, WhatsApp, neighbourhoods). "Radar de Negócios" means "Business Radar".
 
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios on a computer: colour-coded results and the radar with pins" width="100%">
+  <img src="docs/previa.png" alt="Radar de Negócios on a computer: search, summary, map with pins and a business card with its score" width="100%">
 </p>
 
 ## What the app does
