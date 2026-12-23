@@ -30,3 +30,9 @@ export function raioValido(v: unknown) {
 }
 
 export const rotuloRaio = (km: number) => (km < 1 ? `${km * 1000} m` : `${km} km`);
+
+/** Distância para ler na tela: "320 m", "1,2 km". */
+export const textoDistancia = (km: number) => {
+  const metros = Math.round(km * 100) * 10;
+  return metros < 1000 ? `${metros} m` : `${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
+};
