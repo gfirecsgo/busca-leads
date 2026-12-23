@@ -116,7 +116,7 @@ It works like the preview: everything is inside the link, nothing is stored on a
 
 ## Website preview for the client
 
-The **Prévia** (preview) button builds a simple page with the business's name, niche and neighbourhood, its Google rating and its WhatsApp button. At the top, it says it is a proposal, not the official website, and has a button for the client to contact you. Nothing is stored on a server: everything is inside the link itself (`/p/...`). The page does not show up in search engines and does not make up prices, reviews or services.
+The **Prévia** (preview) button builds a simple page with the business's name, niche and neighbourhood, its Google rating and its WhatsApp button. At the top, it says it is a proposal, not the official website, and has a button for the client to contact you. If your WhatsApp number is from another country, write it with + and the country code. Nothing is stored on a server: everything is inside the link itself (`/p/...`). The page does not show up in search engines and does not make up prices, reviews or services.
 
 For the client to open it on their phone, publish the previews (see below) with `SO_PREVIA=1`. That way the public address only shows previews and diagnoses, and the search with your key stays on your computer. Then put that address in `NEXT_PUBLIC_PREVIA_URL` in `.env.local`, and the WhatsApp message will include the link.
 

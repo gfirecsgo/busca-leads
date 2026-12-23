@@ -114,7 +114,7 @@ Funciona como a prévia: tudo vai dentro do link, nada fica em servidor e a pág
 
 ## Prévia de site para o cliente
 
-O botão **Prévia** monta uma página simples com o nome, o nicho e o bairro do negócio, a nota do Google e o botão de WhatsApp dele. No topo, ela avisa que é uma proposta, não o site oficial, e tem um botão para o cliente falar com você. Nada fica guardado em servidor: tudo vai dentro do próprio link (`/p/...`). A página não aparece em buscadores e não inventa preços, avaliações ou serviços.
+O botão **Prévia** monta uma página simples com o nome, o nicho e o bairro do negócio, a nota do Google e o botão de WhatsApp dele. No topo, ela avisa que é uma proposta, não o site oficial, e tem um botão para o cliente falar com você. Se o seu WhatsApp for de outro país, escreva com + e o código do país. Nada fica guardado em servidor: tudo vai dentro do próprio link (`/p/...`). A página não aparece em buscadores e não inventa preços, avaliações ou serviços.
 
 Para o cliente abrir no celular, publique as prévias (veja abaixo) com `SO_PREVIA=1`: assim o endereço público só mostra as prévias e os diagnósticos, e a busca com a sua chave continua só no seu computador. Depois coloque esse endereço em `NEXT_PUBLIC_PREVIA_URL` no `.env.local`, e a mensagem do WhatsApp já leva o link.
 
