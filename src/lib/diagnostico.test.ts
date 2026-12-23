@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codificar, decodificar } from "./previa";
 import { abrirDiagnostico, linkDiagnostico, montarDadosDiagnostico, planoDeAcao, previaDoDiagnostico, type DadosDiagnostico } from "./diagnostico";
-import { oportunidade } from "./oportunidade";
 import type { Negocio } from "./tipos";
 
 const n: Negocio = {
@@ -17,10 +16,10 @@ const dados = (x: Partial<Negocio> = {}, base?: Parameters<typeof montarDadosDia
 const abrir = (d: object) => abrirDiagnostico(codificar(d as DadosDiagnostico));
 
 describe("diagnóstico no link", () => {
-  it("vai e volta com a nota, a situação e a base da comparação", () => {
+  it("vai e volta com a situação e a base da comparação", () => {
     const d = dados({}, { comSite: 7, total: 20, raioKm: 1, lugar: "Centro, Vitória" });
     expect(abrir(d)).toEqual(d);
-    expect(d).toMatchObject({ o: oportunidade(n, "Barbearia").nota, s: "tem_site", f: ["antigo"], y: 2018, q: "2026-12-23", t: [7, 20, 1], l: "Centro, Vitória" });
+    expect(d).toMatchObject({ s: "tem_site", f: ["antigo"], y: 2018, q: "2026-12-23", t: [7, 20, 1], l: "Centro, Vitória" });
   });
 
   it("não leva o e-mail nem as avaliações do Google", () => {
@@ -30,9 +29,12 @@ describe("diagnóstico no link", () => {
     expect(dados().k).toContain("email");
   });
 
-  it("não leva os motivos que são assunto interno", () => {
-    expect(dados().m).toEqual(expect.arrayContaining(["antigo", "whatsapp"]));
-    expect(dados().m).not.toContain("nicho");
+  it("não leva a nota de oportunidade nem os motivos dela: são só para você", () => {
+    expect(dados()).not.toHaveProperty("o");
+    expect(dados().m).toEqual([]);
+    const semCanal = dados({ telefone: null, tipoTelefone: "nenhum", whatsapp: null, contatos: { emails: [], whatsapps: [], status: "ok", fraco: [] } });
+    expect(semCanal.m).toEqual(["site_sem_rede", "site_sem_canal"]);
+    expect(abrir({ ...dados(), o: 90 })).not.toHaveProperty("o");
   });
 
   it("não inventa comparação com poucos negócios", () => {
@@ -42,9 +44,9 @@ describe("diagnóstico no link", () => {
   it("recusa ou limpa o que o app não escreveria", () => {
     const base = dados();
     expect(abrirDiagnostico("lixo")).toBeNull();
-    for (const ruim of [{ o: 101 }, { o: 3.5 }, { o: "90" }, { s: "falido" }, { c: "Banco" }, { n: "veja https://golpe.com" }, { q: "ontem" }, { q: "2026-99-99" }])
+    for (const ruim of [{ s: "falido" }, { c: "Banco" }, { n: "veja https://golpe.com" }, { q: "ontem" }, { q: "2026-99-99" }])
       expect(abrir({ ...base, ...ruim })).toBeNull();
-    expect(abrir({ ...base, m: ["xss", "antigo"], k: ["cpf"], v: "x", t: [30, 20, 1], r: 5, a: 999, extra: 1 })).toEqual({ ...base, m: ["antigo"], k: [], v: [] });
+    expect(abrir({ ...base, m: ["xss", "whatsapp", "site_sem_rede"], k: ["cpf"], v: "x", t: [30, 20, 1], r: 5, a: 999, extra: 1 })).toEqual({ ...base, m: ["site_sem_rede"], k: [], v: [] });
     expect(abrir({ ...base, m: ["__proto__", "toString"] })?.m).toEqual([]);
   });
 

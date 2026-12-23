@@ -1,22 +1,21 @@
-import { oportunidade, PONTOS, SINAIS, type IdPonto, type Sinal } from "./oportunidade";
+import { oportunidade, SINAIS, type IdPonto, type Sinal } from "./oportunidade";
 import { abrirCodigo, codificar, limparPrevia, linkPrevia, montarDadosPrevia, texto, type DadosPrevia, type Remetente } from "./previa";
 import type { MotivoFraco, Negocio, Situacao } from "./tipos";
 
 /**
  * Diagnóstico para o dono do negócio. Como na prévia, tudo vai dentro do link e nada fica em servidor.
+ * A nota de oportunidade não vai: ela é só para você decidir quem chamar primeiro.
  * As avaliações do Google ficam de fora de propósito: os termos não deixam guardar nem repassar esse dado,
  * e um link mandado por mensagem fica guardado. E-mail também não vai: só se foi encontrado ou não.
  */
 export type DadosDiagnostico = Omit<DadosPrevia, "r" | "a"> & {
-  /** nota de oportunidade */
-  o: number;
   /** situação do site */
   s: Situacao;
   /** sinais de site fraco e o ano do rodapé */
   f?: MotivoFraco[];
   y?: number;
-  /** motivos da nota que podem ser mostrados */
-  m: IdPonto[];
+  /** o que falta no site, para o plano de ação */
+  m: Falta[];
   /** canais encontrados */
   k: Canal[];
   /** o que não deu para verificar */
@@ -28,6 +27,9 @@ export type DadosDiagnostico = Omit<DadosPrevia, "r" | "a"> & {
   /** lugar da busca, do jeito que você digitou */
   l?: string;
 };
+
+const FALTAS = ["site_sem_rede", "site_sem_canal"] as const satisfies IdPonto[];
+type Falta = (typeof FALTAS)[number];
 
 export const CANAIS = {
   site: "Site",
@@ -47,9 +49,6 @@ const MINIMO_PARA_COMPARAR = 5;
 
 const SITUACOES: Situacao[] = ["sem_site", "so_instagram", "so_facebook", "so_whatsapp", "provisorio", "tem_site"];
 const FRACOS: MotivoFraco[] = ["sem_celular", "sem_https", "antigo"];
-/** O que vem das avaliações do Google não sai do app. */
-const FICAM_NO_APP: string[] = ["nota_baixa", "poucas_avaliacoes", "muitas_avaliacoes", "algumas_avaliacoes"] satisfies IdPonto[];
-const PUBLICOS = (Object.keys(PONTOS) as IdPonto[]).filter((id) => !FICAM_NO_APP.includes(id));
 
 function semAvaliacoes(p: DadosPrevia): Omit<DadosPrevia, "r" | "a"> {
   const d = { ...p };
@@ -77,9 +76,8 @@ export function montarDadosDiagnostico(
   };
   const d: DadosDiagnostico = {
     ...previa,
-    o: op.nota,
     s: n.situacao,
-    m: PUBLICOS.filter((id) => motivos.has(id)),
+    m: FALTAS.filter((id) => motivos.has(id)),
     k: (Object.keys(CANAIS) as Canal[]).filter((k) => canais[k]),
     v: op.sinaisNaoVerificados.filter((s) => s !== "avaliacoes"),
     q: `${hoje.getFullYear()}-${p(hoje.getMonth() + 1)}-${p(hoje.getDate())}`,
@@ -113,12 +111,10 @@ export function abrirDiagnostico(codigo: string): DadosDiagnostico | null {
   const base = semAvaliacoes(previa);
   const s = SITUACOES.find((x) => x === d.s);
   if (!s || !dataValida(d.q)) return null;
-  if (typeof d.o !== "number" || !Number.isInteger(d.o) || d.o < 0 || d.o > 100) return null;
   const limpo: DadosDiagnostico = {
     ...base,
-    o: d.o,
     s,
-    m: daLista(d.m, PUBLICOS),
+    m: daLista(d.m, FALTAS),
     k: daLista(d.k, Object.keys(CANAIS) as Canal[]),
     v: daLista(d.v, (Object.keys(SINAIS) as Sinal[]).filter((x) => x !== "avaliacoes")),
     q: d.q,

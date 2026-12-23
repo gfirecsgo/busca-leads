@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { abrirDiagnostico, CANAIS, planoDeAcao, previaDoDiagnostico, situacaoEmTexto, type DadosDiagnostico } from "@/lib/diagnostico";
 import { linkWhatsApp } from "@/lib/mensagem";
-import { faixaDe, PONTOS, SINAIS } from "@/lib/oportunidade";
+import { SINAIS } from "@/lib/oportunidade";
 
 // o diagnóstico é só para o dono do negócio ver: fora do Google e de qualquer busca
 export const metadata: Metadata = {
@@ -47,31 +47,6 @@ function Relatorio({ d }: { d: DadosDiagnostico }) {
           {d.n}
         </h1>
         <p className="mt-3 text-sm text-texto/60">Analisado em {d.q.split("-").reverse().join("/")}</p>
-
-        <section className="mt-9 grid gap-6 rounded-2xl border border-linha bg-painel p-5 sm:grid-cols-[auto_1fr] sm:gap-8 sm:p-7">
-          <div>
-            <h2 className="text-sm text-texto/65">Nota de oportunidade</h2>
-            <p className="mt-1 whitespace-nowrap font-display font-semibold">
-              <span className="text-6xl tabular-nums text-fosforo">{d.o}</span>
-              <span className="text-lg text-texto/60"> de 100</span>
-            </p>
-            <p className="mt-1 text-sm text-texto/80">Faixa: {faixaDe(d.o)}</p>
-          </div>
-          <div className="text-[15px]">
-            {d.m.length > 0 && (
-              <>
-                <h3 className="font-medium">O que mais pesou</h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-texto/80 marker:text-fosforo">
-                  {d.m.map((id) => <li key={id}>{PONTOS[id].texto}</li>)}
-                </ul>
-              </>
-            )}
-            <p className="mt-3 text-sm text-texto/60">
-              A nota junta o que dá para melhorar na internet com os canais de contato que já existem. As avaliações no Google e o
-              tipo de negócio também entram na conta. Ela não mede a qualidade do seu trabalho.
-            </p>
-          </div>
-        </section>
 
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Como está hoje</h2>

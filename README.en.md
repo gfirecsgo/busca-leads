@@ -108,9 +108,9 @@ The score is a fixed sum over what the search already brought, with no AI and no
 
 ## Diagnosis for the client
 
-The **Diagnóstico** button shows the reasons for the score and the link to a page (`/d/...`) with the score, the website situation, the channels found, what was not checked and a short plan. If the business is in the search on screen, it also says how many in that search have their own website. Tick **Incluir na mensagem do WhatsApp** (include in the WhatsApp message) to use the template with the diagnosis and the preview. Sending is still manual.
+The **Diagnóstico** button shows the reasons for the score, for you only, and the link to a page (`/d/...`) with the website situation, the channels found, what was not checked and a short plan. If the business is in the search on screen, it also says how many in that search have their own website. Tick **Incluir na mensagem do WhatsApp** (include in the WhatsApp message) to use the template with the diagnosis and the preview. Sending is still manual.
 
-It works like the preview: everything is inside the link, nothing is stored on a server, and the page does not show up in search engines. The Google rating and review count are not in the link, because the terms do not allow storing or resharing them; the page says they count towards the score. As with the preview, the link is not signed: someone could build one with other data.
+It works like the preview: everything is inside the link, nothing is stored on a server, and the page does not show up in search engines. The opportunity score is not in the link: it only helps you decide who to contact first. The Google rating and review count are not there either, because the terms do not allow storing or resharing them. As with the preview, the link is not signed: someone could build one with other data.
 
 ## Website preview for the client
 

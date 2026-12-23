@@ -106,9 +106,9 @@ A nota é uma conta fixa sobre o que a busca já trouxe, sem IA e sem gastar mai
 
 ## Diagnóstico para o cliente
 
-O botão **Diagnóstico** mostra os motivos da nota e o link de uma página (`/d/...`) com a nota, a situação do site, os canais encontrados, o que não foi verificado e um plano curto. Se o negócio está na busca aberta, ela também diz quantos daquela busca têm site próprio. Marque **Incluir na mensagem do WhatsApp** para usar o modelo que leva diagnóstico e prévia. O envio continua manual.
+O botão **Diagnóstico** mostra os motivos da nota, só para você, e o link de uma página (`/d/...`) com a situação do site, os canais encontrados, o que não foi verificado e um plano curto. Se o negócio está na busca aberta, ela também diz quantos daquela busca têm site próprio. Marque **Incluir na mensagem do WhatsApp** para usar o modelo que leva diagnóstico e prévia. O envio continua manual.
 
-Funciona como a prévia: tudo vai dentro do link, nada fica em servidor e a página não aparece em buscadores. A nota e a quantidade de avaliações do Google não vão no link, porque os termos não deixam guardar nem repassar esse dado; a página avisa que elas entram na conta. Assim como a prévia, o link não tem assinatura: alguém pode montar um com outros dados.
+Funciona como a prévia: tudo vai dentro do link, nada fica em servidor e a página não aparece em buscadores. A nota de oportunidade não vai no link: ela serve só para você decidir quem chamar primeiro. As avaliações do Google também não, porque os termos não deixam guardar nem repassar esse dado. Assim como a prévia, o link não tem assinatura: alguém pode montar um com outros dados.
 
 ## Prévia de site para o cliente
 
