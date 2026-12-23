@@ -124,7 +124,11 @@ For the client to open it on their phone, publish the previews (see below) with 
 
 Use a host whose free plan allows commercial use, because the preview is used to sell websites. Netlify allows it; Vercel's free (Hobby) plan is for personal or non-commercial use only.
 
-On Netlify, create the project from the repository and add `SO_PREVIA=1` in **Project configuration > Environment variables**. Do not put the Google key there. To publish the whole app, protect the API routes first (see the Roadmap).
+On Netlify, create the project from the repository and add `SO_PREVIA=1` in **Project configuration > Environment variables**. Do not put the Google key there.
+
+## Publishing the whole app, behind your login
+
+With `COM_LOGIN=1` instead of `SO_PREVIA=1`, the whole app opens, but only for the owner. Client links (`/p/...` and `/d/...`) stay public, and every API route checks on the server that the caller is in the Supabase `donos` table before spending a search. You need both SQL files in `supabase/`, your address in Supabase's redirect URLs and in the map key's allowed websites, and the variables from `.env.example` on the host. Republish after changing variables. Keep the Google daily quotas low: they are the real spending limit.
 
 ## How it works
 
@@ -151,7 +155,6 @@ Items marked 🌱 are good for first-time contributors.
 - [ ] Accessibility: keyboard navigation and screen reader support in the list and on the map
 
 **New features**
-- [ ] Use the list on a phone (needs the app published with login)
 - [ ] More than 20 results per search, with Google's next page
 - [ ] Warn when a business was already contacted in another search
 - [ ] More weak-website signs, such as a slow site or no WhatsApp button

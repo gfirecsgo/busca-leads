@@ -1,5 +1,7 @@
+import Porta from "@/components/Porta";
 import RadarNegocios from "@/components/RadarNegocios";
+import { comLogin } from "@/lib/dono";
 
 export default function Page() {
-  return <RadarNegocios />;
+  return comLogin() ? <Porta /> : <RadarNegocios />;
 }

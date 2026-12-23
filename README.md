@@ -38,7 +38,7 @@ Testado com uma chave real do Google, no computador do mantenedor, no plano grá
 - [x] Login por e-mail na lista na nuvem (Supabase), com acesso só para o e-mail dono.
 - [x] Proteção das rotas da API: pedidos de outros sites recebem 403.
 - [x] Atalho no Windows, que liga o app e abre o navegador.
-- [x] 115 testes automáticos passando (`npm test`), com lint, tipos e build a cada pull request.
+- [x] 139 testes automáticos passando (`npm test`), com lint, tipos e build a cada pull request.
 
 Testado só no modo demonstração, no computador e em tela de celular: a carta do negócio, o resumo da busca, a nota de oportunidade, a ordenação por nota, o diagnóstico e a mensagem que leva os dois links. Os pontos da nota são um palpite inicial: ainda não foram comparados com respostas e fechamentos reais.
 
@@ -84,6 +84,8 @@ Sem isso, a Minha lista fica só no navegador. Para guardar na nuvem e não perd
 3. Em **Project Settings > API**, copie a URL e a chave publicável para `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` no `.env.local`.
 4. No app, clique em **Salvar a lista na nuvem** e entre pelo link que chega no e-mail. A lista que já estava no navegador sobe sozinha.
 
+Rode também o [`supabase/preferencias.sql`](supabase/preferencias.sql) para guardar o seu nome e WhatsApp, os textos das mensagens, os bairros varridos e a contagem de mensagens do dia.
+
 Na nuvem vão só o place ID e o que é seu: nicho, status, datas, anotações e os contatos lidos do site do negócio. Nome, telefone e endereço vêm do Google e ficam só no navegador, porque os termos do Google Maps Platform só deixam guardar o place ID. Num aparelho novo, cada contato aparece com um link para abrir no Google Maps.
 
 ## Nota de oportunidade
@@ -122,7 +124,19 @@ Para o cliente abrir no celular, publique as prévias (veja abaixo) com `SO_PREV
 
 Use uma hospedagem cujo plano grátis permita uso comercial, porque a prévia serve para vender sites. A Netlify permite; o plano grátis (Hobby) da Vercel é só para uso pessoal ou não comercial.
 
-Na Netlify, crie o projeto a partir do repositório e adicione `SO_PREVIA=1` em **Project configuration > Environment variables**. Não coloque a chave do Google lá. Para publicar o app inteiro, proteja antes as rotas da API (veja o Roadmap).
+Na Netlify, crie o projeto a partir do repositório e adicione `SO_PREVIA=1` em **Project configuration > Environment variables**. Não coloque a chave do Google lá.
+
+## Publicar o app inteiro, só com o seu login
+
+Assim você usa o Radar no celular e não depende do computador. Os links `/p/...` e `/d/...` continuam abertos para os clientes; o resto pede login, e cada rota da API confere no servidor se quem chamou é o dono, antes de gastar qualquer busca.
+
+1. Faça a [lista na nuvem](#lista-na-nuvem-opcional) e rode também o [`supabase/preferencias.sql`](supabase/preferencias.sql).
+2. No Supabase, em **Authentication > URL Configuration**, ponha o endereço do app em **Site URL** e em **Redirect URLs** (deixe também `http://localhost:3000`). Em **Sign In / Providers**, desligue o cadastro de novos usuários depois de entrar pela primeira vez.
+3. No Google Cloud, na chave do mapa, acrescente `https://seu-app.netlify.app/*` aos sites permitidos.
+4. Na Netlify, em **Environment variables**, apague `SO_PREVIA` e crie `COM_LOGIN=1`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_PREVIA_URL`, `GOOGLE_MAPS_API_KEY` (marque como secreta) e `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` (não marque: ela aparece no navegador e é protegida pela lista de sites).
+5. Publique de novo. As variáveis só valem depois disso.
+
+As cotas diárias do Google continuam sendo o limite do gasto: não aumente.
 
 ## Como funciona
 
@@ -149,7 +163,6 @@ Itens com 🌱 são bons para quem está começando.
 - [ ] Acessibilidade: navegação pelo teclado e leitor de tela na lista e no mapa
 
 **Novidades**
-- [ ] Usar a lista no celular (precisa publicar o app com login)
 - [ ] Mais de 20 resultados por busca, com a próxima página do Google
 - [ ] Avisar quando um negócio já foi contatado em outra busca
 - [ ] Mais sinais de site fraco, como site lento ou sem botão de WhatsApp
@@ -159,6 +172,8 @@ Itens com 🌱 são bons para quem está começando.
 - [ ] 🌱 Versão em inglês da interface do app
 
 **Já feito**
+- [x] App publicado com login: busca no celular, só para o dono
+- [x] WhatsApp, textos das mensagens e bairros varridos guardados na nuvem
 - [x] Busca real com raio e classificação de quem não tem site
 - [x] Cores por situação do site (sem site, fraco, bom) e seleção para salvar
 - [x] Prévia de site publicada na Netlify
