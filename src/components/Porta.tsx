@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { nuvem } from "@/lib/nuvem";
 import { sair } from "@/lib/lista";
-import RadarNegocios, { Marca } from "./RadarNegocios";
+import { Marca } from "./Icones";
+import RadarNegocios from "./RadarNegocios";
 import FormularioEntrar from "./Entrar";
 
 type Estado = "conferindo" | "fora" | "dono" | "sem_acesso" | "sem_conexao";
@@ -46,29 +47,29 @@ export default function Porta() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="painel w-full max-w-sm p-6">
-        <h1 className="flex items-center gap-2.5 font-display text-xl font-bold leading-none">
+        <h1 className="flex items-center gap-2.5 font-display text-2xl font-bold leading-none">
           <Marca />
           Radar de Negócios
         </h1>
         {!nuvem ? (
-          <p className="mt-5 text-texto/80">O login ainda não foi configurado neste endereço.</p>
+          <p className="mt-5">O login ainda não foi configurado neste endereço.</p>
         ) : mostrar === "conferindo" ? (
-          <p role="status" className="mt-5 text-texto/75">Conferindo o seu login…</p>
+          <p role="status" className="mt-5 text-suave">Conferindo o seu login…</p>
         ) : mostrar === "fora" ? (
           <>
-            {linkVencido && <p role="alert" className="mt-5 text-sm text-ambar">Esse link venceu ou já foi usado. Peça outro aqui embaixo.</p>}
-            <div className="mt-5"><FormularioEntrar botao="botao-ouro h-12 text-base font-bold" /></div>
+            {linkVencido && <p role="alert" className="mt-5 text-corpo font-medium">Esse link venceu ou já foi usado. Peça outro aqui embaixo.</p>}
+            <div className="mt-5"><FormularioEntrar botao="botao-principal h-12 text-base" /></div>
           </>
         ) : (
           <>
-            <p role="alert" className="mt-5 text-texto/85">
+            <p role="alert" className="mt-5">
               {mostrar === "sem_acesso" ? "Este e-mail não tem acesso ao Radar." : "Não consegui conferir o seu login. Veja a sua internet e tente de novo."}
             </p>
             <div className="mt-5 flex gap-3">
               {mostrar === "sem_conexao" && (
-                <button onClick={() => { setEstado("conferindo"); void conferir(); }} className="botao-ouro h-11 px-5 font-bold">Tentar de novo</button>
+                <button onClick={() => { setEstado("conferindo"); void conferir(); }} className="botao-principal h-11 px-5">Tentar de novo</button>
               )}
-              <button onClick={() => sair()} className="h-11 rounded-botao border border-linha px-5 text-texto/85 hover:text-texto">
+              <button onClick={() => sair()} className="botao">
                 {mostrar === "sem_acesso" ? "Entrar com outro e-mail" : "Sair"}
               </button>
             </div>

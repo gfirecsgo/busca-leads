@@ -12,11 +12,11 @@ export default function FormularioEntrar({ botao }: { botao: string }) {
 
   if (enviado)
     return (
-      <div className="text-sm text-texto/80">
+      <div className="text-corpo">
         <p role="status">
           Mandei um link para <b className="break-words">{email}</b>. Abra o e-mail neste aparelho e toque no link para entrar.
         </p>
-        <button type="button" onClick={() => setEnviado(false)} className="mt-3 underline underline-offset-4 hover:text-texto">
+        <button type="button" onClick={() => setEnviado(false)} className="ligacao mt-3 py-2">
           Não chegou? Mandar de novo
         </button>
       </div>
@@ -38,7 +38,7 @@ export default function FormularioEntrar({ botao }: { botao: string }) {
         }
       }}
     >
-      <label className="block text-sm text-texto/75" htmlFor={id}>
+      <label className="block text-corpo text-suave" htmlFor={id}>
         Seu e-mail. Você recebe um link para entrar, sem senha.
       </label>
       <input
@@ -48,9 +48,9 @@ export default function FormularioEntrar({ botao }: { botao: string }) {
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="mt-2 w-full rounded-botao border border-linha bg-fundo px-3 py-2.5 text-base outline-none focus:border-acento/60"
+        className="campo mt-2 h-12 w-full px-3 text-base"
       />
-      {falha && <p role="alert" className="mt-2 text-sm text-ambar">{falha}</p>}
+      {falha && <p role="alert" className="mt-2 text-corpo font-medium">{falha}</p>}
       <button disabled={enviando} className={`mt-3 w-full disabled:opacity-70 ${botao}`}>{enviando ? "Mandando…" : "Mandar o link"}</button>
     </form>
   );

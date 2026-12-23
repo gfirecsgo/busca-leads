@@ -7,7 +7,7 @@ Find local businesses that still don't have a website, and send them a ready-mad
 The app's interface is in Brazilian Portuguese, and it is built for Brazil (phone numbers, WhatsApp, neighbourhoods). "Radar de Negócios" means "Business Radar".
 
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios on a computer: search, summary, map with pins and a business card with its score" width="100%">
+  <img src="docs/previa.png" alt="Radar de Negócios on a computer: three-step search, list of businesses, map with radius rings and a business card" width="100%">
 </p>
 
 ## What the app does
@@ -110,7 +110,7 @@ The score is a fixed sum over what the search already brought, with no AI and no
 
 ## Diagnosis for the client
 
-The **Diagnóstico** button shows the reasons for the score, for you only, and the link to a page (`/d/...`) with the website situation, the channels found, what was not checked and a short plan. If the business is in the search on screen, it also says how many in that search have their own website. Tick **Incluir na mensagem do WhatsApp** (include in the WhatsApp message) to use the template with the diagnosis and the preview. Sending is still manual.
+Click a business, or its score, to see the reasons for the score (for you only) and the link to a page (`/d/...`) with the website situation, the channels found, what was not checked and a short plan. If the business is in the search on screen, it also says how many in that search have their own website. Tick **Incluir na mensagem do WhatsApp** (include in the WhatsApp message) to use the template with the diagnosis and the preview. Sending is still manual.
 
 It works like the preview: everything is inside the link, nothing is stored on a server, and the page does not show up in search engines. The opportunity score is not in the link: it only helps you decide who to contact first. The Google rating and review count are not there either, because the terms do not allow storing or resharing them. As with the preview, the link is not signed: someone could build one with other data.
 

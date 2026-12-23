@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanciaKm, quadradoEmVolta, raioValido, rotuloRaio } from "./geo";
+import { distanciaKm, quadradoEmVolta, raioValido, rotuloRaio, textoDistancia } from "./geo";
 
 const canaa = { lat: -20.3574, lng: -40.4376 }; // Canaã, Viana - ES
 
@@ -41,5 +41,13 @@ describe("rotuloRaio", () => {
   it("escreve metros abaixo de 1 km", () => {
     expect(rotuloRaio(0.5)).toBe("500 m");
     expect(rotuloRaio(2)).toBe("2 km");
+  });
+});
+
+describe("textoDistancia", () => {
+  it("arredonda metros de 10 em 10 e usa vírgula nos km", () => {
+    expect(textoDistancia(0.318)).toBe("320 m");
+    expect(textoDistancia(0.997)).toBe("1 km");
+    expect(textoDistancia(1.24)).toBe("1,2 km");
   });
 });

@@ -5,7 +5,7 @@
 Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo WhatsApp.
 
 <p align="center">
-  <img src="docs/previa.png" alt="Radar de Negócios no computador: busca, resumo, mapa com os pinos e a carta de um negócio com a nota" width="100%">
+  <img src="docs/previa.png" alt="Radar de Negócios no computador: busca em três passos, lista de negócios, mapa com os anéis do raio e a carta de um negócio" width="100%">
 </p>
 
 ## O que o app faz
@@ -14,7 +14,7 @@ Encontre no seu bairro quem ainda não tem site e mande a mensagem pronta pelo W
 - **Cores por situação do site.** Verde é quem não tem site (ou só tem Instagram, Facebook ou WhatsApp). Laranja é quem tem site fraco: não se ajusta ao celular, não tem cadeado (https), está parado há anos ou é uma página provisória, e o motivo aparece na linha. Vermelho é quem já tem um site que parece bom. As cores também aparecem nos pinos do radar.
 - **Todos os contatos.** Telefone (celular ou fixo), e-mails, WhatsApp, Instagram, Facebook, TikTok, LinkedIn e YouTube, lidos do site do negócio e da página de contato.
 - **Marcar e salvar.** Uma caixa em cada negócio, atalhos para marcar os sem site, e o botão "Salvar marcados" leva os escolhidos para a Minha lista.
-- **Carta do negócio com o mapa à vista.** Clique num negócio, na lista ou no mapa, e abre uma carta com contatos, nota, status, mensagem e diagnóstico. O mapa continua na tela, e as setas passam para o próximo.
+- **Carta do negócio com o mapa à vista.** Clique num negócio, na lista ou no mapa, e abre uma carta com contatos, nota, status, mensagem e diagnóstico. A lista e o mapa continuam na tela (no celular, só o mapa), e as setas passam para o próximo.
 - **Resumo da busca.** Quantos são quentes, quantos não têm site, quantos têm WhatsApp ou e-mail e a nota média.
 - **Nota de oportunidade explicada.** De 0 a 100, com os motivos de cada ponto: quanto falta na internet do negócio e se dá para falar com ele. O que não deu para medir aparece como "não verificado" e baixa a confiança, não a nota. Dá para ordenar por ela.
 - **Mensagem pronta no WhatsApp.** O texto muda conforme o caso (sem site, só Instagram, site fraco…) e tem variações, para não sair tudo igual. Dá para editar o modelo dentro do app.
@@ -110,7 +110,7 @@ A nota é uma conta fixa sobre o que a busca já trouxe, sem IA e sem gastar mai
 
 ## Diagnóstico para o cliente
 
-O botão **Diagnóstico** mostra os motivos da nota, só para você, e o link de uma página (`/d/...`) com a situação do site, os canais encontrados, o que não foi verificado e um plano curto. Se o negócio está na busca aberta, ela também diz quantos daquela busca têm site próprio. Marque **Incluir na mensagem do WhatsApp** para usar o modelo que leva diagnóstico e prévia. O envio continua manual.
+Clique num negócio, ou na nota dele, para ver os motivos da nota (só para você) e o link de uma página (`/d/...`) com a situação do site, os canais encontrados, o que não foi verificado e um plano curto. Se o negócio está na busca aberta, ela também diz quantos daquela busca têm site próprio. Marque **Incluir na mensagem do WhatsApp** para usar o modelo que leva diagnóstico e prévia. O envio continua manual.
 
 Funciona como a prévia: tudo vai dentro do link, nada fica em servidor e a página não aparece em buscadores. A nota de oportunidade não vai no link: ela serve só para você decidir quem chamar primeiro. As avaliações do Google também não, porque os termos não deixam guardar nem repassar esse dado. Assim como a prévia, o link não tem assinatura: alguém pode montar um com outros dados.
 

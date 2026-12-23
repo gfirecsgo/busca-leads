@@ -17,56 +17,73 @@ const usuario = (url: string) => {
   return m ? (m[1].startsWith("@") ? m[1] : "@" + m[1]) : url;
 };
 
-export default function ContatosLinha({ n }: { n: Negocio }) {
+function useCopiar() {
   const [copiado, setCopiado] = useState<string | null>(null);
-  const c = n.contatos;
   const copiar = (t: string) => {
     navigator.clipboard.writeText(t);
     setCopiado(t);
     setTimeout(() => setCopiado(null), 1500);
   };
+  return { copiado, copiar };
+}
+
+/** O telefone sozinho, na linha do negócio. */
+export function Telefone({ n }: { n: Negocio }) {
+  const { copiado, copiar } = useCopiar();
+  if (!n.telefone) return null;
+  return (
+    <Contato onClick={() => copiar(n.telefone!)} titulo="Copiar telefone">
+      {copiado === n.telefone ? "Telefone copiado" : n.telefone}
+    </Contato>
+  );
+}
+
+/** Todos os contatos achados. `semTelefone`: quando o telefone já está à vista na linha. */
+export default function ContatosLinha({ n, semTelefone = false }: { n: Negocio; semTelefone?: boolean }) {
+  const { copiado, copiar } = useCopiar();
+  const c = n.contatos;
   const buscaInsta = `https://www.google.com/search?q=${encodeURIComponent(`site:instagram.com "${n.nome}"`)}`;
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px]" onClick={(e) => e.stopPropagation()}>
-      {n.telefone && (
-        <Chip onClick={() => copiar(n.telefone!)} titulo="Copiar telefone">
-          {copiado === n.telefone ? "copiado" : n.telefone}
-        </Chip>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-corpo" onClick={(e) => e.stopPropagation()}>
+      {n.telefone && !semTelefone && (
+        <Contato onClick={() => copiar(n.telefone!)} titulo="Copiar telefone">
+          {copiado === n.telefone ? "Copiado" : n.telefone}
+        </Contato>
       )}
       {c?.whatsapps
         .filter((w) => w !== n.whatsapp)
         .map((w) => (
-          <Chip key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site">
+          <Contato key={w} href={`https://wa.me/${w}`} titulo="WhatsApp achado no site">
             WhatsApp {formatar(w)}
-          </Chip>
+          </Contato>
         ))}
       {c?.emails.map((e) => (
-        <Chip key={e} onClick={() => copiar(e)} titulo="Copiar e-mail">
-          {copiado === e ? "copiado" : e}
-        </Chip>
+        <Contato key={e} onClick={() => copiar(e)} titulo="Copiar e-mail">
+          {copiado === e ? "Copiado" : e}
+        </Contato>
       ))}
-      {c?.instagram && <Chip href={c.instagram}>Instagram {usuario(c.instagram)}</Chip>}
-      {c?.facebook && <Chip href={c.facebook}>Facebook</Chip>}
-      {c?.tiktok && <Chip href={c.tiktok}>TikTok {usuario(c.tiktok)}</Chip>}
-      {c?.linkedin && <Chip href={c.linkedin}>LinkedIn</Chip>}
-      {c?.youtube && <Chip href={c.youtube}>YouTube</Chip>}
+      {c?.instagram && <Contato href={c.instagram}>Instagram {usuario(c.instagram)}</Contato>}
+      {c?.facebook && <Contato href={c.facebook}>Facebook</Contato>}
+      {c?.tiktok && <Contato href={c.tiktok}>TikTok {usuario(c.tiktok)}</Contato>}
+      {c?.linkedin && <Contato href={c.linkedin}>LinkedIn</Contato>}
+      {c?.youtube && <Contato href={c.youtube}>YouTube</Contato>}
       {!c?.instagram && c?.status !== "pendente" && (
-        <Chip href={buscaInsta} titulo="Procurar o Instagram no Google">
+        <Contato href={buscaInsta} titulo="Procurar o Instagram no Google">
           Procurar Instagram
-        </Chip>
+        </Contato>
       )}
     </div>
   );
 }
 
-function Chip({
+function Contato({
   children, href, onClick, titulo,
 }: { children: React.ReactNode; href?: string; onClick?: () => void; titulo?: string }) {
-  const cls = `max-w-full truncate rounded-full border border-linha bg-fundo/45 px-2.5 py-0.5 text-texto/90 transition-colors hover:border-acento/60`;
+  const cls = "ligacao max-w-full truncate py-1 text-left tabular-nums max-lg:py-2";
   return href ? (
     <a href={href} target="_blank" rel="noreferrer" title={titulo} className={cls}>{children}</a>
   ) : (
-    <button onClick={onClick} title={titulo} className={cls}>{children}</button>
+    <button onClick={onClick} title={titulo} aria-live="polite" className={cls}>{children}</button>
   );
 }
