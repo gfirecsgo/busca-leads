@@ -1,26 +1,29 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Mapa, { MapaVarridos, PINO } from "./Mapa";
 import Desempenho from "./Desempenho";
 import { acharRepetida, useVarreduras, type Varredura } from "@/lib/varreduras";
-import { NICHOS, pluralDe } from "@/lib/nichos";
-import { ROTULO_SITUACAO, semSiteProprio } from "@/lib/classificar";
-import { ORDEM_COR, ROTULO_COR, corDe, motivoDaCor, type Cor } from "@/lib/qualidade";
+import { NICHOS } from "@/lib/nichos";
+import { semSiteProprio } from "@/lib/classificar";
+import { ORDEM_COR, corDe, type Cor } from "@/lib/qualidade";
 import { MODELO_DIAGNOSTICO, MODELO_PADRAO, MODELO_RETORNO, linkWhatsApp, montarMensagem } from "@/lib/mensagem";
 import { DIAS_PARA_RETORNO, MAX_RETORNOS, diasDesde, precisaRetorno, textoDias } from "@/lib/retorno";
 import { linkPrevia, montarDadosPrevia, type Remetente } from "@/lib/previa";
 import { linkDiagnostico, montarDadosDiagnostico } from "@/lib/diagnostico";
 import { compararPorNota, oportunidade, semDadosDoGoogle } from "@/lib/oportunidade";
 import Carta from "./Carta";
-import { Cartoes, Destaques, Etapas } from "./Painel";
+import Aba, { Conta } from "./Aba";
+import { Icone, Marca } from "./Icones";
+import { Destaques, Leitura, Resumo } from "./Painel";
+import SituacaoDoSite, { Bolinha } from "./Situacao";
 import Detalhes, { SeloNota, type AcoesDiagnostico } from "./Oportunidade";
 import { chamarApi } from "@/lib/api";
 import { dataDaMudanca, juntarMensagem, useSincronia, type Mensagem } from "@/lib/preferencias";
 import FormularioEntrar from "./Entrar";
 import { sair, useMinhaLista, type EstadoNuvem } from "@/lib/lista";
 import type { Contatos, Lead, Negocio, StatusLead } from "@/lib/tipos";
-import ContatosLinha, { melhorWhats } from "./Contatos";
-import { RAIOS_KM, RAIO_PADRAO_KM, rotuloRaio } from "@/lib/geo";
+import ContatosLinha, { Telefone, melhorWhats } from "./Contatos";
+import { RAIOS_KM, RAIO_PADRAO_KM, distanciaKm, rotuloRaio, textoDistancia } from "@/lib/geo";
 import type { Local } from "@/lib/local";
 import { limiteValido, useEnvios } from "@/lib/envios";
 import { baixarPlanilha } from "@/lib/planilha";
@@ -36,8 +39,10 @@ const STATUS: { v: StatusLead; r: string }[] = [
 const CHAVE_MODELO = "radar-negocios:modelo";
 const CHAVE_MODELO_DIAGNOSTICO = "radar-negocios:modelo-diagnostico";
 const CHAVE_REMETENTE = "radar-negocios:remetente";
-/** Os nichos de um toque, embaixo do campo. */
-const ATALHOS = ["Dentista", "Barbearia", "Salão de beleza", "Clínica de estética", "Hamburgueria", "Pizzaria", "Pet shop", "Advogado"];
+/** Os nichos de um toque: primeiro os que você mais varreu, depois estes. O resto fica em "Mais nichos". */
+const ATALHOS = ["Dentista", "Barbearia", "Salão de beleza"];
+/** O exemplo que preenche a busca de quem está começando. */
+const EXEMPLO = { nicho: "Barbearia", regiao: "Jardim da Penha, Vitória", raioKm: 1 };
 /** Endereço público onde a prévia abre no celular do cliente. Sem ele, a prévia só abre aqui. */
 const PREVIA_PUBLICA = process.env.NEXT_PUBLIC_PREVIA_URL;
 const CHAVE_MODELO_ANTIGA = "busca-leads:modelo";
@@ -86,6 +91,12 @@ export default function RadarNegocios() {
   /** no celular a busca encolhe para uma linha depois do resultado, para a lista aparecer logo */
   const [mudando, setMudando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** só no celular: no computador o mapa está sempre à vista */
+  const [mapaAberto, setMapaAberto] = useState(true);
+  /** quantos foram salvos de uma vez, para confirmar na tela */
+  const [salvos, setSalvos] = useState(0);
+  const campoNicho = useRef<HTMLSelectElement>(null);
+  const botaoVarrer = useRef<HTMLButtonElement>(null);
   const [filtro, setFiltro] = useState<"verde" | "laranja" | "todos">("todos");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [aba, setAba] = useState<"resultados" | "lista" | "varridos" | "desempenho">("resultados");
@@ -115,6 +126,7 @@ export default function RadarNegocios() {
     setCarregando(true);
     setErro(null);
     setAviso(null);
+    setSalvos(0);
     try {
       if (!mesmoAssim) {
         // acha o centro de graça e confere se essa área já foi varrida, antes de gastar uma busca do Google
@@ -196,6 +208,7 @@ export default function RadarNegocios() {
     if (!buscado || !marcadosValidos.length) return;
     salvar(marcadosValidos, buscado.nicho, buscado.regiao);
     setMarcados(new Set());
+    setSalvos(marcadosValidos.length);
   }
 
   const [remetente, setRemetente] = useState<Remetente>(() =>
@@ -269,267 +282,185 @@ export default function RadarNegocios() {
     marcarRetorno(l.id);
   }
 
+  const mapaNoCelular = mapaAberto && (negocios.length > 0 || carregando);
   const encolhida = !!buscado && !mudando && !carregando;
   const recentes = [...new Set([...historico].sort((a, b) => b.quando.localeCompare(a.quando)).map((v) => v.regiao))].slice(0, 3);
-  const melhores = [...negocios]
-    .sort(compararPorNota(() => buscado?.nicho ?? "", (n) => naoContatar.has(n.id)))
-    .slice(0, 3)
-    .map((n) => ({ n, situacao: corDe(n) === "verde" ? ROTULO_SITUACAO[n.situacao] : ROTULO_COR[corDe(n)] }));
+  const melhores = [...negocios].sort(compararPorNota(() => buscado?.nicho ?? "", (n) => naoContatar.has(n.id))).slice(0, 3);
+  const vezes = (n: string) => historico.filter((v) => v.nicho === n).length;
+  const maisVarridos = NICHOS.map((n) => n.nome).filter((n) => vezes(n) > 0).sort((a, b) => vezes(b) - vezes(a));
+  const atalhos = [...new Set([...maisVarridos, ...ATALHOS])].slice(0, 3);
+  const distancia = (n: Negocio) => (buscado && (n.lat || n.lng) ? distanciaKm(buscado.centro, n) : null);
+  const raioMaior = buscado && RAIOS_KM.find((r) => r > buscado.raioKm);
+
+  function abrirNichos() {
+    const campo = campoNicho.current;
+    if (!campo) return;
+    campo.focus();
+    try {
+      campo.showPicker();
+    } catch {
+      // navegador antigo: o campo fica com o foco, e as setas do teclado ou um toque abrem a lista
+    }
+  }
+  function preencherExemplo() {
+    setNicho(EXEMPLO.nicho);
+    setRegiao(EXEMPLO.regiao);
+    setRaioKm(EXEMPLO.raioKm);
+    botaoVarrer.current?.focus();
+  }
 
   return (
-    <main className={`flex min-h-dvh flex-col gap-3 px-3 pb-6 pt-3 lg:px-4 lg:pb-4 ${aba === "resultados" ? "lg:h-dvh lg:min-h-[900px] xl:min-h-[720px]" : ""}`}>
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <h1 className="flex items-center gap-2.5 font-display text-xl font-bold leading-none">
+    <main className={`flex min-h-dvh flex-col ${aba === "resultados" ? "lg:h-dvh lg:min-h-[760px] xl:min-h-[600px]" : ""}`}>
+      <header className="flex flex-wrap items-center gap-x-8 border-b border-linha px-4 lg:flex-nowrap">
+        <h1 className="flex h-12 items-center gap-2 whitespace-nowrap font-display text-lg font-bold">
           <Marca />
           Radar de Negócios
         </h1>
-        <nav className="painel rola flex max-w-full gap-1 overflow-x-auto p-1 text-sm max-sm:order-last max-sm:w-full">
-          <Aba ativa={aba === "resultados"} onClick={() => setAba("resultados")}>
-            Resultados <Conta>{negocios.length}</Conta>
+        <nav aria-label="Telas" className="flex gap-x-6 max-lg:order-last max-lg:w-full max-lg:justify-between max-sm:gap-x-2 lg:self-end max-sm:[font-stretch:88%] [&>button]:lg:min-h-12">
+          <Aba navegacao ativa={aba === "resultados"} onClick={() => setAba("resultados")}>
+            Resultados {negocios.length > 0 && <Conta>{negocios.length}</Conta>}
           </Aba>
-          <Aba ativa={aba === "lista"} onClick={() => setAba("lista")}>
-            Minha lista <Conta>{lista.length}</Conta>
-            {qtdRetorno > 0 && (
-              <span className="ml-1.5 rounded-full bg-ambar px-1.5 py-px text-[11px] font-semibold text-tinta" title="Esperando retorno">
-                {qtdRetorno}
-              </span>
-            )}
+          <Aba navegacao ativa={aba === "lista"} onClick={() => setAba("lista")}>
+            Minha lista {lista.length > 0 && <Conta>{lista.length}</Conta>}
+            {qtdRetorno > 0 && <span className="font-normal text-suave max-sm:sr-only">, {qtdRetorno} para retornar</span>}
           </Aba>
-          <Aba ativa={aba === "varridos"} onClick={() => setAba("varridos")}>
-            Bairros varridos <Conta>{historico.length}</Conta>
+          <Aba navegacao ativa={aba === "varridos"} onClick={() => setAba("varridos")}>
+            <span className="sm:hidden">Varridos</span>
+            <span className="max-sm:hidden">Bairros varridos</span> {historico.length > 0 && <Conta>{historico.length}</Conta>}
           </Aba>
-          <Aba ativa={aba === "desempenho"} onClick={() => setAba("desempenho")}>
+          <Aba navegacao ativa={aba === "desempenho"} onClick={() => setAba("desempenho")}>
             Desempenho
           </Aba>
         </nav>
         <Nuvem {...nuvem} />
       </header>
       {limiteAviso && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-caixa border border-ambar/40 bg-ambar/[0.08] px-4 py-3 text-sm">
-          <p className="flex-1 text-texto/85">
+        <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-borda bg-painel px-4 py-3 text-corpo">
+          <p className="max-w-3xl flex-1 basis-72">
             Você já mandou {envios.qtd} mensagens hoje, que é o seu limite. Mandar muitas mensagens para quem não te conhece pode
-            fazer o WhatsApp bloquear o seu número. Continue amanhã, ou mude o limite em Editar mensagem.
+            fazer o WhatsApp bloquear o seu número. Continue amanhã, ou mude o limite em “Editar a mensagem”.
           </p>
-          <button onClick={() => setLimiteAviso(false)} className="rounded-botao px-3 py-1.5 text-texto/70 hover:text-texto">Fechar</button>
+          <button onClick={() => setLimiteAviso(false)} className="botao">Entendi</button>
         </div>
       )}
       {aviso && (
-        <div role="alert" className="mt-4 flex flex-col gap-3 rounded-caixa border border-ambar/40 bg-ambar/[0.07] p-4 sm:flex-row sm:items-center">
-          <p className="flex-1 text-sm text-texto/85">
-            Você já varreu <b className="font-semibold text-texto">{aviso.nicho.toLowerCase()}</b> nessa área em{" "}
+        <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-borda bg-painel px-4 py-3 text-corpo">
+          <p className="max-w-3xl flex-1 basis-72">
+            Você já varreu <b className="font-semibold">{aviso.nicho.toLowerCase()}</b> nessa área em{" "}
             {new Date(aviso.quando).toLocaleDateString("pt-BR")} ({rotuloRaio(aviso.raioKm)} de {aviso.centro.nome}):{" "}
             {aviso.total} negócios, {aviso.semSite} sem site. Quem você salvou está na Minha lista. Varrer de novo gasta 1 busca do Google.
           </p>
           <div className="flex shrink-0 gap-2">
-            <button
-              onClick={() => setAviso(null)}
-              className="rounded-botao bg-ambar px-4 py-2 text-sm font-semibold text-tinta transition hover:brightness-110"
-            >
-              Não varrer
-            </button>
-            <button
-              onClick={() => buscar(undefined, true)}
-              className="rounded-botao border border-ambar/50 px-4 py-2 text-sm text-ambar transition hover:bg-ambar/10"
-            >
-              Varrer de novo
-            </button>
+            <button onClick={() => setAviso(null)} className="botao botao-forte">Não varrer</button>
+            <button onClick={() => buscar(undefined, true)} className="botao">Varrer de novo</button>
           </div>
         </div>
       )}
 
       {aba === "resultados" ? (
-        <section className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)_390px] xl:grid-rows-[minmax(0,1fr)]">
-          <div className="painel rola min-w-0 p-4 lg:col-span-2 xl:col-span-1 xl:flex xl:flex-col xl:overflow-y-auto">
+        <section className={`grid content-start lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] ${buscado ? "xl:grid-cols-[272px_minmax(0,1fr)_420px]" : "xl:grid-cols-[272px_420px_minmax(0,1fr)]"}`}>
+          <div className="rola min-w-0 border-linha p-4 max-xl:border-b lg:col-span-2 xl:col-span-1 xl:flex xl:flex-col xl:overflow-y-auto xl:border-r">
             {encolhida && (
-              <button type="button" onClick={() => setMudando(true)} className="flex w-full items-center gap-3 text-left sm:hidden">
-                <span className="min-w-0 flex-1 truncate">{buscado.nicho}, {buscado.regiao}</span>
-                <span className="shrink-0 font-semibold text-ambar underline underline-offset-4">Mudar</span>
+              <button type="button" onClick={() => setMudando(true)} className="-my-2 flex min-h-11 w-full items-center gap-3 text-left sm:hidden">
+                <span className="min-w-0 flex-1 truncate">{buscado.nicho} em {buscado.regiao}, {rotuloRaio(buscado.raioKm)}</span>
+                <span className="ligacao shrink-0 font-semibold">Mudar a busca</span>
               </button>
             )}
-            <form onSubmit={buscar} className={`${encolhida ? "max-sm:hidden" : ""} grid gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto_auto] lg:items-end xl:grid-cols-1`}>
+            <form onSubmit={buscar} className={`${encolhida ? "max-sm:hidden" : ""} grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_auto_auto] lg:items-start xl:grid-cols-1`}>
               <div className="min-w-0">
-                <label htmlFor="nicho" className="text-[13px] font-medium text-texto/80">O que procurar</label>
-                <span className="campo mt-1.5 flex h-11 items-center gap-2.5 px-3">
-                  <Icone d="M21 21l-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
-                  <select id="nicho" value={nicho} onChange={(e) => setNicho(e.target.value)} className="w-full cursor-pointer bg-transparent text-base outline-none">
-                    {[...new Set(NICHOS.map((n) => n.grupo))].map((g) => (
-                      <optgroup key={g} label={g} className="bg-painel">
-                        {NICHOS.filter((n) => n.grupo === g).map((n) => (
-                          <option key={n.nome} className="bg-painel">{n.nome}</option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </span>
-                <div className="mt-2.5 flex flex-wrap gap-1.5 sm:max-xl:hidden">
-                  {ATALHOS.map((a) => (
-                    <Etiqueta key={a} ativa={nicho === a} onClick={() => setNicho(a)}>{a}</Etiqueta>
+                <label htmlFor="nicho" className={rotuloPasso}>1. O que procurar</label>
+                <select
+                  ref={campoNicho}
+                  id="nicho"
+                  value={nicho}
+                  onChange={(e) => setNicho(e.target.value)}
+                  className="campo h-11 w-full cursor-pointer px-2.5 text-base"
+                >
+                  {[...new Set(NICHOS.map((n) => n.grupo))].map((g) => (
+                    <optgroup key={g} label={g} className="bg-painel">
+                      {NICHOS.filter((n) => n.grupo === g).map((n) => (
+                        <option key={n.nome} className="bg-painel">{n.nome}</option>
+                      ))}
+                    </optgroup>
                   ))}
+                </select>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:max-xl:hidden">
+                  {atalhos.map((a) => (
+                    <Escolha key={a} ativa={nicho === a} onClick={() => setNicho(a)}>{a}</Escolha>
+                  ))}
+                  <button type="button" onClick={abrirNichos} className="ligacao min-h-9 px-1 text-miudo lg:min-h-7">Mais nichos</button>
                 </div>
               </div>
               <div className="min-w-0">
-                <label htmlFor="regiao" className="text-[13px] font-medium text-texto/80">Onde</label>
-                <span className="campo mt-1.5 flex h-11 items-center gap-2.5 px-3">
-                  <Icone d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zm0-9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
-                  <input
-                    id="regiao"
-                    value={regiao}
-                    onChange={(e) => setRegiao(e.target.value)}
-                    placeholder="Bairro e cidade"
-                    className="w-full bg-transparent text-base outline-none placeholder:text-texto/55"
-                  />
-                </span>
+                <label htmlFor="regiao" className={rotuloPasso}>2. Onde</label>
+                <input
+                  id="regiao"
+                  value={regiao}
+                  onChange={(e) => setRegiao(e.target.value)}
+                  placeholder="Bairro e cidade"
+                  className="campo h-11 w-full px-3 text-base placeholder:text-suave"
+                />
                 {recentes.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5 sm:max-xl:hidden">
+                  <div className="mt-2 flex flex-wrap gap-1.5 sm:max-xl:hidden">
                     {recentes.map((r) => (
-                      <Etiqueta key={r} ativa={regiao === r} onClick={() => setRegiao(r)}>{r}</Etiqueta>
+                      <Escolha key={r} ativa={regiao === r} onClick={() => setRegiao(r)}>{r}</Escolha>
                     ))}
                   </div>
                 )}
               </div>
               <fieldset className="min-w-0">
-                <legend className="text-[13px] font-medium text-texto/80">Raio</legend>
-                <div className="campo mt-1.5 grid h-11 grid-cols-4 gap-1 p-1">
+                <legend className={rotuloPasso}>3. Raio</legend>
+                <div className="grid h-11 grid-cols-4 items-center gap-1.5">
                   {RAIOS_KM.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      aria-pressed={raioKm === r}
-                      onClick={() => setRaioKm(r)}
-                      className={`whitespace-nowrap rounded-md px-2 text-sm transition-colors ${raioKm === r ? "bg-painel-claro font-semibold ring-1 ring-acento/60" : "text-texto/75 hover:text-texto"}`}
-                    >
-                      {rotuloRaio(r)}
-                    </button>
+                    <Escolha key={r} cheia ativa={raioKm === r} onClick={() => setRaioKm(r)}>{rotuloRaio(r)}</Escolha>
                   ))}
                 </div>
               </fieldset>
-              <button disabled={carregando} className="botao-ouro h-11 px-6 text-base font-bold disabled:opacity-70 sm:max-lg:self-end xl:h-12">
+              <button ref={botaoVarrer} disabled={carregando} className="botao-principal h-12 px-6 text-base disabled:opacity-70 sm:max-xl:mt-[1.8rem] sm:max-xl:h-11">
                 {carregando ? "Varrendo…" : "Varrer o bairro"}
               </button>
             </form>
-            {erro && <p role="alert" className="mt-3 text-sm text-ambar">{erro}</p>}
-            <div className="mt-5 border-t border-linha pt-4 text-sm max-xl:hidden xl:mt-auto">
-              <p className="flex justify-between gap-2"><span className="text-texto/75">Mensagens de hoje</span> <span className="tabular-nums">{envios.qtd} de {envios.limite}</span></p>
-              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-fundo">
-                <span className={`block h-full rounded-full ${envios.atingido ? "bg-ambar" : "bg-acento"}`} style={{ width: `${Math.min(100, (envios.qtd / Math.max(1, envios.limite)) * 100)}%` }} />
-              </span>
-              <button onClick={() => setEditandoModelo(true)} className="mt-3 text-left text-texto/85 underline decoration-texto/30 underline-offset-4 hover:decoration-texto">
-                Editar a mensagem
-              </button>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-3 lg:min-h-0">
-            {(negocios.length > 0 || carregando) && (
-              <>
-                <Cartoes negocios={negocios} nicho={buscado?.nicho ?? nicho} />
-                <Etapas negocios={negocios} carregando={carregando} />
-              </>
+            {erro && (
+              <div role="alert" className="mt-4 border-l-2 border-texto pl-3 text-corpo">
+                <p>{erro}</p>
+                {regiao.trim() && <button onClick={() => buscar()} className="ligacao mt-1 py-1.5 font-semibold">Tentar de novo</button>}
+              </div>
             )}
-            <div className="painel flex flex-1 flex-col overflow-hidden lg:min-h-0">
-              <div className="h-72 lg:h-auto lg:min-h-0 lg:flex-1">
-                {/* o mapa é sempre o mesmo elemento: só muda de tamanho, para não gastar outra carga do Google */}
-                <div className={`relative overflow-hidden bg-mapa ${escolhido ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-40 max-lg:h-[calc(34dvh+22px)] lg:h-full" : "h-full"}`}>
-                  <Mapa
-                    negocios={negocios}
-                    selecionado={selecionado}
-                    onSelecionar={setSelecionado}
-                    varrendo={carregando}
-                    centro={buscado?.centro ?? null}
-                    raioKm={buscado?.raioKm ?? raioKm}
-                  />
-                  {negocios.length > 0 && (
-                    <p className="pointer-events-none absolute left-3 top-3 flex gap-3 rounded-full border border-linha bg-fundo/90 px-3 py-1.5 text-xs text-texto">
-                      <span><Bolinha cor="verde" />Sem site</span>
-                      <span><Bolinha cor="laranja" />Site fraco</span>
-                      <span><Bolinha cor="vermelho" />Site bom</span>
-                    </p>
-                  )}
-                </div>
-              </div>
-              <Destaques negocios={melhores} nicho={buscado?.nicho ?? ""} selecionado={selecionado} onSelecionar={setSelecionado} />
+            <div className="mt-auto pt-6 text-corpo max-xl:hidden">
+              <p className="text-suave">Mensagens de hoje: <span className="tabular-nums text-texto">{envios.qtd} de {envios.limite}</span></p>
+              <button onClick={() => setEditandoModelo(true)} className="ligacao py-1">Editar a mensagem</button>
             </div>
           </div>
 
-          <div className="relative min-w-0 lg:min-h-0">
-            <div className={`painel flex flex-col lg:h-full ${escolhido ? "lg:invisible" : ""}`}>
-              <div className="border-b border-linha p-4">
-                {buscado ? (
-                  <>
-                    <h2 className="font-display text-lg font-bold leading-tight">{negocios.length} {pluralDe(buscado.nicho)}</h2>
-                    <p className="mt-0.5 text-[13px] text-texto/70">A até {rotuloRaio(buscado.raioKm)} de {buscado.centro.nome}{demo && ". São exemplos: falta a chave do Google"}</p>
-                  </>
-                ) : (
-                  <p className="text-texto/75">Escolha um nicho e um bairro para começar.</p>
-                )}
-                {negocios.length > 0 && (
-                  <>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <Etiqueta ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos {negocios.length}</Etiqueta>
-                      <Etiqueta ativa={filtro === "verde"} onClick={() => setFiltro("verde")}><Bolinha cor="verde" />Sem site {qtdCor("verde")}</Etiqueta>
-                      <Etiqueta ativa={filtro === "laranja"} onClick={() => setFiltro("laranja")}><Bolinha cor="laranja" />Site fraco {qtdCor("laranja")}</Etiqueta>
-                    </div>
-                    <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao="Situação do site" />
-                    <details className="mt-2 text-sm">
-                      <summary className="w-fit cursor-pointer text-texto/75 hover:text-texto">Marcar vários de uma vez</summary>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                <button onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde"))))} className="text-texto/80 hover:text-acento">
-                  os sem site
+          <div className="flex min-w-0 flex-col border-linha lg:order-3 lg:min-h-0 lg:border-l">
+            {negocios.length > 0 && (
+              <div className="flex min-h-11 flex-wrap items-center gap-x-3 border-b border-linha px-4 text-miudo lg:min-h-10 lg:gap-x-4">
+                <span><Bolinha cor="verde" />Sem site</span>
+                <span><Bolinha cor="laranja" />Site fraco</span>
+                <span><Bolinha cor="vermelho" />Site bom</span>
+                <button onClick={() => setMapaAberto(!mapaAberto)} aria-expanded={mapaAberto} aria-label={mapaAberto ? "Esconder o mapa" : "Ver o mapa"} className="ligacao ml-auto min-h-11 lg:hidden">
+                  {mapaAberto ? "Esconder" : "Ver mapa"}
                 </button>
-                <button
-                  onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde" || corDe(n) === "laranja"))))}
-                  className="text-texto/80 hover:text-acento"
-                >
-                  sem site e site fraco
-                </button>
-                <button onClick={() => setMarcados(new Set(livres(visiveis)))} className="text-texto/80 hover:text-acento">
-                  todos da tela
-                </button>
-                {marcadosValidos.length > 0 && (
-                  <button onClick={() => setMarcados(new Set())} className="text-texto/65 hover:text-texto">
-                    desmarcar
-                  </button>
-                )}
-                      </div>
-                    </details>
-                    {marcadosValidos.length > 0 && (
-                      <button onClick={salvarMarcados} className="mt-3 w-full rounded-botao bg-acento px-4 py-2 text-sm font-semibold text-tinta transition hover:brightness-110">
-                        Salvar marcados na lista ({marcadosValidos.length})
-                      </button>
-                    )}
-                  </>
-                )}
               </div>
-              <div className="rola relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-                <ul className="divide-y divide-linha/70">
-                  {visiveis.map((n) => (
-                    <Linha
-                      key={n.id}
-                      n={n}
-                      nicho={buscado?.nicho ?? ""}
-                      indice={negocios.indexOf(n)}
-                      ativo={selecionado === n.id}
-                      salvo={naLista.has(n.id)}
-                      marcado={marcados.has(n.id)}
-                      bloqueado={naoContatar.has(n.id)}
-                      onSelecionar={() => setSelecionado(n.id)}
-                      onDetalhes={() => setSelecionado(selecionado === n.id ? null : n.id)}
-                      onMarcar={() => marcar(n.id)}
-                      onMensagem={() => buscado && enviar(n, buscado.nicho, buscado.regiao)}
-                    />
-                  ))}
-                </ul>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-linha px-4 py-3 text-[13px] text-texto/65">
-                  <span>Dados do Google Maps</span>
-                  <span className="xl:hidden">Hoje: {envios.qtd} de {envios.limite} mensagens</span>
-                  <button onClick={() => setEditandoModelo(true)} className="underline underline-offset-4 hover:text-texto xl:hidden">Editar a mensagem</button>
-                </div>
+            )}
+            {/* o mapa é sempre o mesmo elemento: só muda de tamanho, para não gastar outra carga do Google */}
+            <div className={`overflow-hidden ${mapaNoCelular ? "max-lg:h-48 max-lg:border-b max-lg:border-linha" : "max-lg:h-0"} ${escolhido ? "lg:h-[42%] lg:shrink-0" : "lg:min-h-0 lg:flex-1"}`}>
+              <div className={`relative overflow-hidden bg-mapa ${escolhido ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-0 max-lg:z-40 max-lg:h-[34dvh] lg:h-full" : `h-48 lg:h-full ${mapaNoCelular ? "" : "max-lg:invisible"}`}`}>
+                <Mapa
+                  negocios={negocios}
+                  selecionado={selecionado}
+                  onSelecionar={setSelecionado}
+                  varrendo={carregando}
+                  centro={buscado?.centro ?? null}
+                  raioKm={buscado?.raioKm ?? raioKm}
+                />
               </div>
             </div>
             {escolhido && buscado && (
               <Carta
                 n={escolhido}
                 nicho={buscado.nicho}
+                distancia={distancia(escolhido)}
                 diagnostico={acoesDiagnostico(escolhido, buscado.nicho)}
                 onPrevia={() => abrirPrevia(escolhido, buscado.nicho)}
                 onAnterior={irPara(visiveis[posicao - 1])}
@@ -538,28 +469,131 @@ export default function RadarNegocios() {
                 mensagem={
                   <BotaoMensagem
                     principal
+                    nome={escolhido.nome}
                     disponivel={!!melhorWhats(escolhido) && !naoContatar.has(escolhido.id)}
                     bloqueado={naoContatar.has(escolhido.id)}
                     onClick={() => enviar(escolhido, buscado.nicho, buscado.regiao)}
                   />
                 }
-              situacaoNaLista={
-                statusNaLista ? (
-                  <label className="flex items-center gap-2 text-sm text-texto/65">
-                    Na sua lista:
-                    <SeletorStatus valor={statusNaLista} onChange={(s) => mudarStatus(escolhido.id, s)} />
-                  </label>
-                ) : (
-                  <button
-                    onClick={() => salvar([escolhido], buscado.nicho, buscado.regiao)}
-                    className="rounded-botao border border-linha px-4 py-2 text-sm text-texto/85 transition-colors hover:border-texto/40 hover:text-texto"
-                  >
-                    Salvar na minha lista
-                  </button>
-                )
-              }
+                situacaoNaLista={
+                  statusNaLista ? (
+                    <label className="flex items-center gap-2 text-corpo text-suave">
+                      Na sua lista:
+                      <SeletorStatus valor={statusNaLista} onChange={(s) => mudarStatus(escolhido.id, s)} />
+                    </label>
+                  ) : (
+                    <button onClick={() => salvar([escolhido], buscado.nicho, buscado.regiao)} className="botao">Salvar na lista</button>
+                  )
+                }
               />
             )}
+          </div>
+
+          <div className="rola min-w-0 lg:order-2 lg:min-h-0 lg:overflow-y-auto">
+            {carregando ? (
+              <p role="status" className="border-b border-linha px-4 py-4 text-corpo">
+                Procurando {nicho.toLowerCase()} a até {rotuloRaio(raioKm)} de {regiao.trim()}…
+              </p>
+            ) : !buscado ? (
+              <ComoComecar onExemplo={preencherExemplo} />
+            ) : !negocios.length ? (
+              <div className="max-w-xl px-4 py-6">
+                <h2 className="font-display text-2xl font-bold leading-tight">Nada encontrado em {buscado.centro.nome}</h2>
+                <p className="mt-2 text-corpo text-suave">
+                  O Google não mostrou {buscado.nicho.toLowerCase()} a até {rotuloRaio(buscado.raioKm)} do centro do bairro. Tente{" "}
+                  {raioMaior ? "um raio maior, outro nicho ou o bairro vizinho" : "outro nicho ou o bairro vizinho"}.
+                </p>
+                {raioMaior && (
+                  <button
+                    onClick={() => {
+                      setRaioKm(raioMaior);
+                      setMudando(true);
+                      requestAnimationFrame(() => botaoVarrer.current?.focus());
+                    }}
+                    className="botao mt-4"
+                  >
+                    Mudar o raio para {rotuloRaio(raioMaior)}
+                  </button>
+                )}
+              </div>
+            ) : null}
+            {buscado && negocios.length > 0 && (
+              <>
+                <div className="px-4 pt-4">
+                  <Resumo negocios={negocios} nicho={buscado.nicho} lugar={buscado.centro.nome} raioKm={buscado.raioKm} />
+                  {demo && <p className="mt-1 text-corpo">Estes negócios são exemplos: falta a chave do Google.</p>}
+                  <Leitura negocios={negocios} />
+                  <Destaques negocios={melhores} nicho={buscado.nicho} onSelecionar={setSelecionado} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-5 border-b border-linha px-4">
+                  <Aba ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos <Conta>{negocios.length}</Conta></Aba>
+                  <Aba ativa={filtro === "verde"} onClick={() => setFiltro("verde")}>Sem site <Conta>{qtdCor("verde")}</Conta></Aba>
+                  <Aba ativa={filtro === "laranja"} onClick={() => setFiltro("laranja")}>Site fraco <Conta>{qtdCor("laranja")}</Conta></Aba>
+                  <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao="Situação do site" />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-linha px-4 py-1.5 text-miudo">
+                  <span className="text-suave">Marcar:</span>
+                  <button onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde"))))} className={ligacaoMarcar}>sem site</button>
+                  <button
+                    onClick={() => setMarcados(new Set(livres(negocios.filter((n) => corDe(n) === "verde" || corDe(n) === "laranja"))))}
+                    className={ligacaoMarcar}
+                  >
+                    sem site e fraco
+                  </button>
+                  <button onClick={() => setMarcados(new Set(livres(visiveis)))} className={ligacaoMarcar}>todos</button>
+                  {marcadosValidos.length > 0 && (
+                    <button onClick={() => setMarcados(new Set())} className={ligacaoMarcar}>desmarcar</button>
+                  )}
+                </div>
+                <p role="status" className={salvos > 0 ? "sticky top-0 z-10 border-b border-linha bg-painel px-4 py-2 text-corpo" : "sr-only"}>
+                  {salvos > 0 && (
+                    <>
+                      {salvos === 1 ? "1 negócio salvo" : `${salvos} negócios salvos`} na lista.{" "}
+                      <button onClick={() => setAba("lista")} className="ligacao py-1 font-semibold">Ver a lista</button>
+                    </>
+                  )}
+                </p>
+                {marcadosValidos.length > 0 && (
+                  <div className="sticky top-0 z-10 border-b border-linha bg-painel px-4 py-2">
+                    <button onClick={salvarMarcados} className="botao botao-forte">
+                      Salvar {marcadosValidos.length === 1 ? "1 marcado" : `${marcadosValidos.length} marcados`} na lista
+                    </button>
+                  </div>
+                )}
+                {visiveis.length === 0 && (
+                  <p className="px-4 py-6 text-corpo text-suave">
+                    Nenhum negócio assim nesta busca.{" "}
+                    <button onClick={() => setFiltro("todos")} className="ligacao py-1 text-texto">Ver todos</button>
+                  </p>
+                )}
+                <ul className="@container divide-y divide-linha">
+                  {visiveis.map((n) => (
+                    <Linha
+                      key={n.id}
+                      n={n}
+                      nicho={buscado.nicho}
+                      distancia={distancia(n)}
+                      indice={negocios.indexOf(n)}
+                      ativo={selecionado === n.id}
+                      salvo={naLista.has(n.id)}
+                      marcado={marcados.has(n.id)}
+                      bloqueado={naoContatar.has(n.id)}
+                      onSelecionar={() => setSelecionado(n.id)}
+                      onDetalhes={() => setSelecionado(selecionado === n.id ? null : n.id)}
+                      onMarcar={() => marcar(n.id)}
+                      onPrevia={() => abrirPrevia(n, buscado.nicho)}
+                      onSalvar={() => salvar([n], buscado.nicho, buscado.regiao)}
+                      onMensagem={() => enviar(n, buscado.nicho, buscado.regiao)}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4 border-t border-linha px-4 py-2 text-miudo text-suave empty:hidden">
+              {negocios.length > 0 && <span translate="no">Dados do Google Maps</span>}
+              <span className="xl:hidden">Mensagens de hoje: {envios.qtd} de {envios.limite}</span>
+              <button onClick={() => setEditandoModelo(true)} className="ligacao min-h-11 text-texto lg:min-h-8 xl:hidden">Editar a mensagem</button>
+            </div>
           </div>
         </section>
       ) : aba === "lista" ? (
@@ -606,16 +640,23 @@ export default function RadarNegocios() {
   );
 }
 
-const ETIQUETA_COR: Record<Cor, string> = {
-  verde: "border-verde/45 bg-verde/15 text-verde",
-  laranja: "border-laranja/45 bg-laranja/15 text-laranja",
-  vermelho: "border-vermelho/45 bg-vermelho/15 text-vermelho",
-  cinza: "border-linha bg-painel-claro text-texto/80",
-};
-const FUNDO_COR: Record<Cor, string> = { verde: "bg-verde", laranja: "bg-laranja", vermelho: "bg-vermelho", cinza: "bg-texto/30" };
+const rotuloPasso = "mb-1.5 block text-corpo font-semibold";
+const ligacaoMarcar = "ligacao min-h-11 lg:min-h-7";
 
-function Bolinha({ cor }: { cor: Cor }) {
-  return <span className={`mr-1 inline-block size-2 rounded-full align-middle ${FUNDO_COR[cor]}`} aria-hidden />;
+/** O que aparece antes da primeira busca: um exemplo pronto e o que acontece ao varrer. */
+function ComoComecar({ onExemplo }: { onExemplo: () => void }) {
+  return (
+    <div className="max-w-xl px-4 py-6 lg:px-6 lg:py-8">
+      <h2 className="font-display text-2xl font-bold leading-tight">Escolha um nicho e um bairro para começar</h2>
+      <p className="mt-2 text-corpo text-suave">
+        Ao varrer, o app procura até 20 negócios dentro do raio, confere o site de cada um e põe primeiro quem não tem. Cada
+        varredura gasta 1 busca do Google.
+      </p>
+      <button onClick={onExemplo} className="botao mt-4 !whitespace-normal py-1.5 text-left">
+        Usar um exemplo: {EXEMPLO.nicho.toLowerCase()} em {EXEMPLO.regiao}
+      </button>
+    </div>
+  );
 }
 
 function SeletorStatus({ valor, onChange }: { valor: StatusLead; onChange: (s: StatusLead) => void }) {
@@ -624,7 +665,7 @@ function SeletorStatus({ valor, onChange }: { valor: StatusLead; onChange: (s: S
       value={valor}
       onChange={(e) => onChange(e.target.value as StatusLead)}
       aria-label="Situação do contato"
-      className="rounded-botao border border-linha bg-painel px-3 py-2 text-sm text-texto outline-none focus-visible:border-acento/60"
+      className="campo h-11 px-2 text-corpo text-texto lg:h-[2.125rem]"
     >
       {STATUS.map((s) => <option key={s.v} value={s.v}>{s.r}</option>)}
     </select>
@@ -635,12 +676,12 @@ type Ordem = "padrao" | "nota";
 
 function EscolhaOrdem({ valor, onChange, padrao }: { valor: Ordem; onChange: (o: Ordem) => void; padrao: string }) {
   return (
-    <label className="mt-3 flex w-fit items-center gap-2 text-sm text-texto/60">
+    <label className="flex items-center gap-2 py-1 text-miudo text-suave sm:ml-auto">
       Ordenar por
       <select
         value={valor}
         onChange={(e) => onChange(e.target.value as Ordem)}
-        className="cursor-pointer rounded-botao border border-linha bg-painel px-3 py-1.5 text-sm text-texto outline-none focus-visible:border-acento/60"
+        className="campo h-11 cursor-pointer px-2 text-corpo text-texto lg:h-[2.125rem]"
       >
         <option value="padrao">{padrao}</option>
         <option value="nota">Nota de oportunidade</option>
@@ -650,55 +691,73 @@ function EscolhaOrdem({ valor, onChange, padrao }: { valor: Ordem; onChange: (o:
 }
 
 function Linha({
-  n, nicho, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onDetalhes, onMarcar, onMensagem,
+  n, nicho, distancia, indice, ativo, salvo, marcado, bloqueado, onSelecionar, onDetalhes, onMarcar, onPrevia, onSalvar, onMensagem,
 }: {
-  n: Negocio; nicho: string; onDetalhes: () => void; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
-  onSelecionar: () => void; onMarcar: () => void; onMensagem: () => void;
+  n: Negocio; nicho: string; distancia: number | null; indice: number; ativo: boolean; salvo: boolean; marcado: boolean; bloqueado: boolean;
+  onSelecionar: () => void; onDetalhes: () => void; onMarcar: () => void; onPrevia: () => void; onSalvar: () => void; onMensagem: () => void;
 }) {
-  const cor = corDe(n);
-  const motivo = motivoDaCor(n);
-  const rotulo = cor === "verde" ? ROTULO_SITUACAO[n.situacao] : ROTULO_COR[cor];
+  const [mais, setMais] = useState(false);
+  const linha = useRef<HTMLLIElement>(null);
+  // escolhido no mapa ou pelas setas da carta: a linha dele aparece na lista
+  useEffect(() => {
+    if (ativo) linha.current?.scrollIntoView({ block: "nearest" });
+  }, [ativo]);
+  const parar = (e: React.MouseEvent) => e.stopPropagation();
   return (
-    <li onClick={onSelecionar} className={`flex cursor-pointer gap-3 px-4 py-3.5 transition-colors ${ativo ? "bg-painel-claro" : "hover:bg-painel-claro/45"}`}>
-      <div className="flex flex-col items-center gap-2.5 pt-0.5" onClick={(e) => e.stopPropagation()}>
-        <span className={`grid size-6 shrink-0 place-items-center rounded-full font-display text-xs font-bold ${PINO[cor]}`}>{indice + 1}</span>
-        {salvo ? (
-          <span title="Já está na sua lista" className="grid size-[18px] place-items-center text-sm text-acento">✓</span>
-        ) : (
-          <input
-            type="checkbox"
-            checked={marcado}
-            onChange={onMarcar}
-            aria-label={`Marcar ${n.nome} para salvar`}
-            className="size-[18px] cursor-pointer accent-acento"
-          />
+    <li
+      ref={linha}
+      onClick={onSelecionar}
+      className={`grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 px-4 py-2.5 @[700px]:grid-cols-[auto_minmax(0,1fr)_auto] ${ativo ? "bg-painel" : "lg:hover:bg-painel/50"}`}
+    >
+      <div className="flex flex-col items-center gap-2" onClick={parar}>
+        <span className={`grid size-6 place-items-center rounded-full font-display text-miudo font-bold ${PINO[corDe(n)]}`}>{indice + 1}</span>
+        {!salvo && (
+          <label className="-m-2.5 grid cursor-pointer place-items-center p-2.5">
+            <input type="checkbox" checked={marcado} onChange={onMarcar} aria-label={`Marcar ${n.nome} para salvar`} className="size-[18px] cursor-pointer" />
+          </label>
         )}
       </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold leading-snug">
-              {n.nome}
-              {salvo && <span className="ml-2 text-[13px] font-normal text-texto/65">na sua lista</span>}
-            </p>
-            <p className="mt-0.5 text-[13px] text-texto/70">
-              {n.bairro && <>{n.bairro}. </>}
-              {n.nota && <>{n.nota.toLocaleString("pt-BR")} de 5 em {n.avaliacoes} avaliações.</>}
-            </p>
-          </div>
-          <span onClick={(e) => e.stopPropagation()}>
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between gap-3">
+          <button onClick={onSelecionar} className="min-w-0 text-left font-semibold leading-snug">{n.nome}</button>
+          <span className="shrink-0 text-corpo text-suave" onClick={parar}>
             <SeloNota o={oportunidade(n, nicho)} aberto={ativo} onClick={onDetalhes} />
           </span>
         </div>
-        <p className="mt-1.5 text-[13px] text-texto/70">
-          <span className={`mr-1.5 inline-block rounded-full border px-2 py-px text-xs font-medium ${ETIQUETA_COR[cor]}`}>{rotulo}</span>
-          {motivo && cor === "laranja" && motivo}
-        </p>
-        <ContatosLinha n={n} />
-        <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-          <BotaoMensagem disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
+        <SituacaoDoSite n={n} />
+        <div className="flex flex-wrap items-baseline gap-x-4 text-corpo text-suave" onClick={parar}>
+          {distancia !== null && <span className="tabular-nums">{textoDistancia(distancia)}</span>}
+          {n.nota && (
+            <span className="tabular-nums">
+              {n.nota.toLocaleString("pt-BR")} de 5 ({n.avaliacoes}<span className="sr-only"> avaliações</span>)
+            </span>
+          )}
+          {n.telefone ? <Telefone n={n} /> : <span>Sem telefone</span>}
         </div>
       </div>
+      <div
+        className="mt-2 grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-1.5 self-center max-sm:[&>*]:!px-1 @max-[699px]:col-span-2 @max-[699px]:max-w-md @[700px]:ml-3 @[700px]:mt-0 @[700px]:flex"
+        onClick={parar}
+      >
+        <BotaoMensagem nome={n.nome} disponivel={!!melhorWhats(n) && !bloqueado} bloqueado={bloqueado} onClick={onMensagem} />
+        <button onClick={onPrevia} aria-label={`Prévia de site para ${n.nome}`} className="botao">Prévia</button>
+        {salvo ? (
+          <span className="botao !border-transparent !bg-transparent text-suave">Salvo</span>
+        ) : (
+          <button onClick={onSalvar} aria-label={`Salvar ${n.nome} na lista`} className="botao">Salvar</button>
+        )}
+        <button onClick={() => setMais(!mais)} aria-expanded={mais} aria-label={`Mais sobre ${n.nome}`} className="botao">{mais ? "Menos" : "Mais"}</button>
+      </div>
+      {mais && (
+        <div className="col-span-full mt-2 border-t border-linha pt-2 text-corpo" onClick={parar}>
+          <ContatosLinha n={n} semTelefone />
+          <p className="flex flex-wrap gap-x-4">
+            {n.site && <a href={n.site} target="_blank" rel="noreferrer" className="ligacao py-1 max-lg:py-2">Abrir o site</a>}
+            {n.googleUrl && <a href={n.googleUrl} target="_blank" rel="noreferrer" className="ligacao py-1 max-lg:py-2">Ver no Google Maps</a>}
+            <button onClick={onSelecionar} className="ligacao py-1 max-lg:py-2">Ver o diagnóstico</button>
+          </p>
+        </div>
+      )}
     </li>
   );
 }
@@ -719,99 +778,108 @@ function MinhaLista({
   const retornar = lista.filter((l) => precisaRetorno(l));
   const [ver, setVer] = useState<StatusLead | "todos" | "retorno">(() => (retornar.length ? "retorno" : "todos"));
   if (!lista.length)
-    return <p className="mt-8 text-texto/60">Sua lista está vazia. Salve negócios pelo “+” ou pelo botão Mensagem.</p>;
+    return (
+      <div className="max-w-xl px-4 py-6">
+        <h2 className="font-display text-2xl font-bold">Sua lista está vazia</h2>
+        <p className="mt-2 text-corpo text-suave">
+          Em Resultados, toque em Salvar num negócio, ou mande a mensagem no WhatsApp: ele entra aqui sozinho, com a data.
+        </p>
+      </div>
+    );
   const mostrados =
     ver === "retorno"
       ? [...retornar].sort((a, b) => (a.enviadoEm ?? a.salvoEm).localeCompare(b.enviadoEm ?? b.salvoEm))
       : [...lista].reverse().filter((l) => ver === "todos" || l.status === ver);
   if (ordem === "nota") mostrados.sort(compararPorNota((l) => l.nicho, (l) => l.status === "nao_contatar"));
   return (
-    <section className="mt-2 max-w-6xl">
-      <div className="flex flex-wrap items-center gap-1 text-sm">
+    <section className="@container pb-6">
+      <div className="flex flex-wrap items-center gap-x-5 border-b border-linha px-4">
         {retornar.length > 0 && (
-          <Aba ativa={ver === "retorno"} onClick={() => setVer("retorno")} tom="ambar">
-            Retornar <span className="opacity-70">{retornar.length}</span>
-          </Aba>
+          <Aba ativa={ver === "retorno"} onClick={() => setVer("retorno")}>Retornar <Conta>{retornar.length}</Conta></Aba>
         )}
-        <Aba ativa={ver === "todos"} onClick={() => setVer("todos")}>Todos <span className="text-texto/60">{lista.length}</span></Aba>
-        {STATUS.map((s) => (
-          <Aba key={s.v} ativa={ver === s.v} onClick={() => setVer(s.v)}>
-            {s.r} <span className="text-texto/60">{lista.filter((l) => l.status === s.v).length}</span>
-          </Aba>
-        ))}
-        <button
-          onClick={() => baixarPlanilha(lista)}
-          title="Baixar a lista em planilha (abre no Excel)"
-          className="ml-auto flex items-center gap-2 rounded-botao border border-linha bg-painel px-4 py-2 text-sm text-texto/80 transition hover:bg-painel-claro hover:text-texto"
-        >
-          <Icone d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+        <Aba ativa={ver === "todos"} onClick={() => setVer("todos")}>Todos <Conta>{lista.length}</Conta></Aba>
+        {STATUS.map((s) => ({ ...s, qtd: lista.filter((l) => l.status === s.v).length }))
+          .filter((s) => s.qtd > 0 || ver === s.v)
+          .map((s) => (
+            <Aba key={s.v} ativa={ver === s.v} onClick={() => setVer(s.v)}>{s.r} <Conta>{s.qtd}</Conta></Aba>
+          ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-linha px-4 py-2">
+        <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao={ver === "retorno" ? "Mais tempo sem resposta" : "Salvos por último"} />
+        <button onClick={() => baixarPlanilha(lista)} title="Baixar a lista em planilha (abre no Excel)" className="botao sm:order-first">
+          <Icone nome="baixar" />
           Baixar planilha
         </button>
       </div>
-      <EscolhaOrdem valor={ordem} onChange={setOrdem} padrao={ver === "retorno" ? "Mais tempo sem resposta" : "Salvos por último"} />
       {ver === "retorno" && (
-        <p className="mt-4 max-w-2xl text-sm text-texto/60">
-          Estes receberam mensagem há {DIAS_TEXTO} ou mais e não responderam. O botão Retorno abre o WhatsApp com uma segunda
+        <p className="max-w-3xl px-4 py-3 text-corpo text-suave">
+          Estes receberam mensagem há {DIAS_TEXTO} ou mais e não responderam. “Mandar retorno” abre o WhatsApp com uma segunda
           mensagem curta, que oferece parar de mandar. Se a pessoa pedir, marque “Não quer contato” e o app não deixa mandar de novo.
         </p>
       )}
       {mostrados.length === 0 ? (
-        <p className="mt-6 text-sm text-texto/65">Nada aqui por enquanto.</p>
+        <p className="px-4 py-6 text-corpo text-suave">
+          Ninguém nesta situação agora.{" "}
+          <button onClick={() => setVer("todos")} className="ligacao py-1 text-texto">Ver todos</button>
+        </p>
       ) : (
-        <ul className="painel mt-4 divide-y divide-linha overflow-hidden">
+        <ul className={`divide-y divide-linha border-b border-linha ${ver === "retorno" ? "border-t" : ""}`}>
           {mostrados.map((l) => {
             const atrasado = precisaRetorno(l);
             const bloqueado = l.status === "nao_contatar";
             const detalhar = () => setAberto(aberto === l.id ? null : l.id);
             return (
-              <li key={l.id} className={`flex flex-col gap-3 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center ${bloqueado ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1 sm:basis-72">
-                  <p className="truncate font-medium">
+              <li key={l.id} className="grid gap-x-4 gap-y-2 px-4 py-3 @[860px]:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="min-w-0">
+                  <p className="font-semibold leading-snug">
                     {l.nome}
                     {!l.endereco && l.googleUrl && (
-                      <a href={l.googleUrl} target="_blank" rel="noreferrer" className="ml-2 text-[13px] font-normal text-acento underline-offset-4 hover:underline">
+                      <a href={l.googleUrl} target="_blank" rel="noreferrer" className="ligacao ml-2 text-corpo font-normal">
                         ver no Google Maps
                       </a>
                     )}
                   </p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-texto/60">
-                    <span>{l.nicho}, {l.bairro || l.regiao}. {ROTULO_SITUACAO[l.situacao]}</span>
+                  <SituacaoDoSite n={l} />
+                  <div className="flex flex-wrap items-baseline gap-x-4 text-corpo text-suave">
+                    <span>{l.nicho}, {l.bairro || l.regiao}</span>
+                    <Telefone n={l} />
                     <SeloNota o={oportunidade(l, l.nicho)} aberto={aberto === l.id} onClick={detalhar} />
-                  </p>
+                  </div>
                   {l.status === "enviado" && (
-                    <p className={`mt-1 text-[13px] ${atrasado ? "text-ambar" : "text-texto/65"}`}>
+                    <p className={`text-corpo ${atrasado ? "font-semibold" : "text-suave"}`}>
                       {(l.retornos ?? 0) > 0 ? "Retorno mandado" : "Mensagem mandada"} {textoDias(diasDesde(l.enviadoEm ?? l.salvoEm))}
                       {(l.retornos ?? 0) > 0 && `, ${l.retornos} de ${MAX_RETORNOS} retornos`}
                     </p>
                   )}
-                  <ContatosLinha n={l} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 self-center">
                   <SeletorStatus valor={l.status} onChange={(s) => onStatus(l.id, s)} />
-                  <button
-                    onClick={() => onPrevia(l)}
-                    disabled={semDadosDoGoogle(l)}
-                    title="Ver a prévia de site para este negócio"
-                    className={`${botaoRedondo} w-auto px-3 text-[13px] disabled:text-texto/40`}
-                  >
-                    Prévia
-                  </button>
-                  <BotaoDiagnostico aberto={aberto === l.id} onClick={detalhar} />
                   {atrasado ? (
                     <button
                       onClick={() => onRetorno(l)}
                       disabled={!melhorWhats(l)}
                       title="Abrir o WhatsApp com a mensagem de retorno"
-                      className="rounded-botao bg-ambar px-4 py-2 text-sm font-semibold text-tinta transition hover:brightness-110 disabled:opacity-40"
+                      className="botao botao-forte"
                     >
-                      Retorno
+                      Mandar retorno
                     </button>
                   ) : (
-                    <BotaoMensagem disponivel={!!melhorWhats(l) && !bloqueado} bloqueado={bloqueado} onClick={() => onMensagem(l)} />
+                    <BotaoMensagem nome={l.nome} disponivel={!!melhorWhats(l) && !bloqueado} bloqueado={bloqueado} onClick={() => onMensagem(l)} />
                   )}
-                  <button onClick={() => onRemover(l.id)} title="Tirar da lista" className={botaoRedondo}>×</button>
+                  <button onClick={() => onPrevia(l)} disabled={semDadosDoGoogle(l)} aria-label={`Prévia de site para ${l.nome}`} className="botao">Prévia</button>
+                  <button onClick={detalhar} aria-expanded={aberto === l.id} aria-label={`Mais sobre ${l.nome}`} className="botao">
+                    {aberto === l.id ? "Menos" : "Mais"}
+                  </button>
                 </div>
-                {aberto === l.id && <Detalhes n={l} nicho={l.nicho} diagnostico={diagnostico(l)} />}
+                {aberto === l.id && (
+                  <div className="col-span-full">
+                    <div className="mb-3 flex flex-wrap items-center gap-x-4">
+                      <ContatosLinha n={l} semTelefone />
+                      <button onClick={() => onRemover(l.id)} className="ligacao py-1 text-corpo max-lg:py-2">Tirar da lista</button>
+                    </div>
+                    <Detalhes n={l} nicho={l.nicho} diagnostico={diagnostico(l)} />
+                  </div>
+                )}
               </li>
             );
           })}
@@ -826,37 +894,29 @@ function Nuvem({ estado, email }: { estado: EstadoNuvem; email: string | null })
   if (estado === "desligada") return null;
 
   if (estado !== "fora") {
-        const texto = {
+    const texto = {
       ok: "Lista salva na nuvem",
       sincronizando: "Juntando a lista com a nuvem…",
       erro: "Sem conexão com a nuvem. A lista continua salva aqui.",
       sem_permissao: "Este e-mail não tem acesso à lista na nuvem.",
     }[estado];
+    const problema = estado === "erro" || estado === "sem_permissao";
     return (
-      <div className="ml-auto flex items-center gap-3 text-sm">
-        <span className={"flex items-center gap-2 font-medium"}>
-          <span className={`size-2 rounded-full bg-current ${estado === "sincronizando" ? "motion-safe:animate-pulse" : ""}`} />
-          {texto}
-        </span>
-        <span className="hidden sm:inline">{email}</span>
-        <button onClick={() => sair()} className="underline underline-offset-4">
-          Sair
-        </button>
+      <div className={`ml-auto flex items-center gap-3 text-miudo ${problema ? "max-lg:order-last max-lg:w-full max-lg:justify-between max-lg:pt-1" : "text-suave"}`}>
+        <span role="status" title={email ?? undefined}>{texto}</span>
+        <button onClick={() => sair()} aria-label={email ? `Sair da conta ${email}` : "Sair"} className="ligacao min-h-11">Sair</button>
       </div>
     );
   }
 
   return (
     <div className="relative ml-auto">
-      <button
-        onClick={() => setAberto((a) => !a)}
-        className="rounded-botao border border-linha bg-painel px-4 py-2 text-sm transition-colors hover:border-acento/60"
-      >
+      <button onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className="ligacao min-h-11 text-miudo text-suave hover:text-texto">
         Salvar a lista na nuvem
       </button>
       {aberto && (
-        <div className="absolute right-0 z-20 mt-2 w-80 rounded-caixa border border-linha bg-painel p-4 text-texto shadow-2xl">
-          <FormularioEntrar botao="rounded-botao bg-acento px-4 py-2 text-sm font-semibold text-tinta" />
+        <div className="painel absolute right-0 z-20 mt-1 w-80 max-w-[calc(100vw-2rem)] !border-borda p-4">
+          <FormularioEntrar botao="botao botao-forte" />
         </div>
       )}
     </div>
@@ -874,15 +934,15 @@ function Varridos({
     .sort((a, b) => b.quando.localeCompare(a.quando));
   const areas = mostrados.map((v) => ({ id: v.id, centro: v.centro, raioKm: v.raioKm, rotulo: `${v.nicho}, ${v.centro.nome}` }));
   return (
-    <section className="mt-2 grid gap-4 lg:grid-cols-[1fr_minmax(400px,40%)]">
+    <section className="grid lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(400px,40%)]">
       <div className="min-w-0">
-        <p className="max-w-2xl text-sm text-texto/60">
+        <p className="max-w-2xl px-4 py-4 text-corpo text-suave">
           Cada busca fica guardada aqui com o seu círculo. Se você varrer de novo uma área já coberta no mesmo nicho, o app
           avisa antes de gastar a busca. Os negócios em si não ficam guardados aqui (as regras do Google não deixam): salve os
           que interessam na Minha lista.
         </p>
         {nichos.length > 1 && (
-          <div className="mt-4 flex flex-wrap gap-1 text-sm">
+          <div className="flex flex-wrap gap-x-5 border-b border-linha px-4">
             <Aba ativa={filtro === "todos"} onClick={() => setFiltro("todos")}>Todos</Aba>
             {nichos.map((n) => (
               <Aba key={n} ativa={filtro === n} onClick={() => setFiltro(n)}>{n}</Aba>
@@ -890,35 +950,41 @@ function Varridos({
           </div>
         )}
         {mostrados.length === 0 ? (
-          <p className="mt-6 text-texto/60">Nenhum bairro varrido ainda. Faça uma busca e ela aparece aqui.</p>
+          <p className="px-4 pb-6 text-corpo">Nenhum bairro varrido ainda. Faça uma busca em Resultados e ela aparece aqui.</p>
         ) : (
-          <ul className="painel mt-4 divide-y divide-linha overflow-hidden">
+          <ul className={`divide-y divide-linha border-b border-linha ${nichos.length > 1 ? "" : "border-t"}`}>
             {mostrados.map((v) => (
               <li
                 key={v.id}
                 onMouseEnter={() => setAtiva(v.id)}
                 onMouseLeave={() => setAtiva(null)}
-                className={`flex flex-col gap-3 px-4 py-4 transition sm:flex-row sm:items-center ${ativa === v.id ? "bg-ambar/[0.06]" : ""}`}
+                className={`flex items-center gap-3 px-4 py-2.5 ${ativa === v.id ? "bg-painel" : ""}`}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {v.nicho} <span className="text-texto/65">em</span> {v.centro.nome}
+                  <p className="font-semibold leading-snug">
+                    {v.nicho} em {v.centro.nome}
                   </p>
-                  <p className="mt-1 text-[13px] text-texto/60">
+                  <p className="text-corpo text-suave">
                     {rotuloRaio(v.raioKm)} de raio, {new Date(v.quando).toLocaleDateString("pt-BR")}.{" "}
-                    <span className="text-acento/90">{v.semSite} sem site</span> de {v.total}
+                    <span className="text-texto">{v.semSite} sem site</span> de {v.total}
                     {v.demo && ", demonstração"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => onApagar(v.id)} title="Apagar do histórico" className={botaoRedondo}>×</button>
-                </div>
+                <button
+                  onClick={() => onApagar(v.id)}
+                  onFocus={() => setAtiva(v.id)}
+                  onBlur={() => setAtiva(null)}
+                  aria-label={`Apagar ${v.nicho} em ${v.centro.nome} do histórico`}
+                  className="botao"
+                >
+                  Apagar
+                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
-      <div className="relative h-[360px] overflow-hidden rounded-caixa border border-linha lg:sticky lg:top-4 lg:h-[520px]">
+      <div className="relative h-80 overflow-hidden border-linha max-lg:order-first max-lg:border-b lg:sticky lg:top-0 lg:h-[calc(100dvh-49px)] lg:border-l">
         <MapaVarridos areas={areas} ativa={ativa} />
       </div>
     </section>
@@ -940,47 +1006,47 @@ function EditorModelo({
   const [quem, setQuem] = useState(remetente);
   const [lim, setLim] = useState(String(limite));
   return (
-    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-fundo/80 p-4" onClick={onFechar}>
-      <div className="painel w-full max-w-2xl p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-medium">Sua mensagem</h2>
-        <p className="mt-1 text-sm text-texto/60">
+    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-mapa/85 p-4" onClick={onFechar}>
+      <div role="dialog" aria-labelledby="titulo-mensagem" className="painel w-full max-w-2xl p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 id="titulo-mensagem" className="font-display text-2xl font-bold">Sua mensagem</h2>
+        <p className="mt-1 text-corpo text-suave">
           Use {"{nome}"}, {"{bairro}"}, {"{avaliacao}"}, {"{nicho}"}, {"{gancho}"} (a frase muda se não tem site, se é só Instagram etc.),{" "}
           {"{previa}"} (o link da prévia de site, quando ela está publicada) e {"{diagnostico}"} (o link do diagnóstico, quando
           você marca “Incluir na mensagem”). Para as mensagens não saírem todas iguais,
           escreva opções entre colchetes, como [Oi|Olá]: cada negócio recebe uma delas.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm text-texto/70">
+          <label className="block text-corpo">
             Seu nome na prévia e no diagnóstico
             <input
               value={quem.nome}
               onChange={(e) => setQuem({ ...quem, nome: e.target.value })}
-              placeholder="Ex.: Henrique Sites"
-              className="mt-1 w-full rounded-botao border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-acento/60"
+              placeholder="Ex.: Sites da Ana"
+              className="campo mt-1 h-11 w-full px-3 text-base text-texto"
             />
           </label>
-          <label className="block text-sm text-texto/70">
+          <label className="block text-corpo">
             Seu WhatsApp (o cliente fala com você por eles)
             <input
               value={quem.whatsapp}
               onChange={(e) => setQuem({ ...quem, whatsapp: e.target.value })}
               placeholder="(27) 99999-9999"
               inputMode="tel"
-              className="mt-1 w-full rounded-botao border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-acento/60"
+              className="campo mt-1 h-11 w-full px-3 text-base text-texto"
             />
-            <span className="mt-1 block text-xs text-texto/60">De outro país? Comece com + e o código do país.</span>
+            <span className="mt-1 block text-miudo text-suave">De outro país? Comece com + e o código do país.</span>
           </label>
-          <label className="block text-sm text-texto/70 sm:col-span-2">
+          <label className="block text-corpo sm:col-span-2">
             Limite de mensagens por dia (o padrão é 20; poucas por dia protegem o seu número)
             <input
               value={lim}
               onChange={(e) => setLim(e.target.value.replace(/\D/g, ""))}
               inputMode="numeric"
-              className="mt-1 w-28 rounded-botao border border-linha bg-fundo px-3 py-2 text-base text-texto outline-none focus:border-acento/60"
+              className="campo mt-1 block h-11 w-28 px-3 text-base text-texto"
             />
           </label>
         </div>
-        <div className="mt-4 flex flex-wrap gap-1 text-sm">
+        <div className="mt-3 flex flex-wrap gap-x-5 border-b border-linha">
           <Aba ativa={qual === "padrao"} onClick={() => setQual("padrao")}>Mensagem normal</Aba>
           <Aba ativa={qual === "diagnostico"} onClick={() => setQual("diagnostico")}>Com diagnóstico e prévia</Aba>
         </div>
@@ -989,19 +1055,19 @@ function EditorModelo({
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           rows={10}
-          className="mt-4 w-full rounded-botao border border-linha bg-fundo p-3 text-sm outline-none focus:border-acento/60"
+          className="campo mt-4 w-full p-3 text-corpo"
         />
         {previa && (
           <div className="mt-3">
-            <p className="text-xs text-texto/60">Como fica para o primeiro resultado:</p>
-            <p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-botao bg-acento/[0.07] p-3 text-sm text-texto/80">{previa(texto, qual === "diagnostico")}</p>
+            <p className="text-miudo text-suave">Como fica para o primeiro resultado:</p>
+            <p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words border-l-2 border-borda pl-3 text-corpo">{previa(texto, qual === "diagnostico")}</p>
           </div>
         )}
-        <div className="mt-4 flex justify-between gap-2">
-          <button onClick={() => setTexto(qual === "padrao" ? MODELO_PADRAO : MODELO_DIAGNOSTICO)} className="text-sm text-texto/60 hover:text-texto">Voltar ao padrão</button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button onClick={() => setTexto(qual === "padrao" ? MODELO_PADRAO : MODELO_DIAGNOSTICO)} className="ligacao min-h-11 text-corpo">Voltar ao texto padrão</button>
           <div className="flex gap-2">
-            <button onClick={onFechar} className="rounded-botao px-4 py-2 text-sm text-texto/70">Cancelar</button>
-            <button onClick={() => onSalvar(textos.padrao, textos.diagnostico, quem, Number(lim))} className="rounded-botao bg-acento px-4 py-2 text-sm font-semibold text-tinta">Salvar</button>
+            <button onClick={onFechar} className="botao">Cancelar</button>
+            <button onClick={() => onSalvar(textos.padrao, textos.diagnostico, quem, Number(lim))} className="botao botao-forte">Salvar</button>
           </div>
         </div>
       </div>
@@ -1009,89 +1075,34 @@ function EditorModelo({
   );
 }
 
-const botaoRedondo =
-  "grid size-9 place-items-center rounded-botao border border-linha bg-painel text-sm text-texto/80 transition hover:bg-painel-claro disabled:text-acento";
-
-function BotaoDiagnostico({ aberto, onClick }: { aberto: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-expanded={aberto}
-      title="Ver os motivos da nota e o diagnóstico para o cliente"
-      className={`${botaoRedondo} w-auto px-3 text-[13px] ${aberto ? "border-acento/50" : ""}`}
-    >
-      Diagnóstico
-    </button>
-  );
-}
-
 function BotaoMensagem({
-  disponivel, bloqueado = false, principal = false, onClick,
-}: { disponivel: boolean; bloqueado?: boolean; principal?: boolean; onClick: () => void }) {
+  nome, disponivel, bloqueado = false, principal = false, onClick,
+}: { nome: string; disponivel: boolean; bloqueado?: boolean; principal?: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       disabled={!disponivel}
+      aria-label={`Mandar no WhatsApp para ${nome}`}
       title={bloqueado ? "Pediu para não receber mensagens" : disponivel ? "Abrir o WhatsApp com a mensagem pronta" : "Sem telefone"}
-      className={`flex items-center gap-2 rounded-botao border px-4 py-2 text-sm transition disabled:opacity-40 ${
-        principal ? "botao-ouro border-transparent font-bold" : "border-linha bg-painel-claro/60 hover:border-acento/60"
-      }`}
+      className={`botao ${principal ? "botao-forte" : ""}`}
     >
-      <svg viewBox="0 0 24 24" className={`size-4 ${principal ? "fill-current" : "fill-texto"}`} aria-hidden>
-        <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.2z" />
-      </svg>
-      Mensagem
+      {principal ? "Mandar no WhatsApp" : "WhatsApp"}
     </button>
   );
 }
 
-function Aba({
-  ativa, onClick, children, tom = "acento",
-}: { ativa: boolean; onClick: () => void; children: React.ReactNode; tom?: "acento" | "ambar" }) {
-  const ligada = tom === "ambar" ? "bg-ambar/15 ring-ambar/60 text-ambar" : "bg-painel-claro ring-acento/45 text-texto";
-  const desligada = tom === "ambar" ? "text-ambar ring-transparent hover:bg-ambar/10" : "text-texto/75 ring-transparent hover:text-texto";
-  return (
-    <button onClick={onClick} aria-pressed={ativa} className={`whitespace-nowrap rounded-botao px-3 py-1.5 ring-1 ring-inset transition-colors ${ativa ? `font-semibold ${ligada}` : desligada}`}>
-      {children}
-    </button>
-  );
-}
-
-const Conta = ({ children }: { children: React.ReactNode }) => (
-  <span className="ml-1 rounded-full bg-fundo/60 px-1.5 py-px text-xs font-medium tabular-nums text-texto/80">{children}</span>
-);
-
-/** Atalho de um toque: nicho, bairro recente ou filtro. */
-function Etiqueta({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
+/** Pílula: só para escolher nicho, lugar ou raio. */
+function Escolha({ ativa, cheia = false, onClick, children }: { ativa: boolean; cheia?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={ativa}
-      className={`max-w-full truncate rounded-full border px-2.5 py-1 text-[13px] transition-colors ${
-        ativa ? "border-acento/70 bg-painel-claro font-medium text-texto" : "border-linha bg-fundo/35 text-texto/80 hover:border-acento/50 hover:text-texto"
+      className={`max-w-full truncate rounded-full border text-miudo transition-colors ${cheia ? "h-10 px-2 lg:h-9 xl:px-1" : "min-h-9 px-3 lg:min-h-7 lg:px-2.5"} ${
+        ativa ? "border-texto bg-texto font-semibold text-tinta" : "border-linha hover:border-borda"
       }`}
     >
       {children}
     </button>
-  );
-}
-
-export function Marca() {
-  return (
-    <svg viewBox="0 0 48 48" className="size-8 shrink-0" aria-hidden>
-      <rect width="48" height="48" rx="12" fill="#1c6a50" />
-      <circle cx="24" cy="24" r="15" fill="none" stroke="#a6ecca" strokeWidth="3" strokeDasharray="5 3.4" />
-      <circle cx="24" cy="24" r="7" fill="none" stroke="#a6ecca" strokeOpacity=".55" strokeWidth="2.5" />
-      <circle cx="33" cy="16" r="6" fill="#f5c65a" stroke="#1c6a50" strokeWidth="2.5" />
-    </svg>
-  );
-}
-
-function Icone({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current opacity-60" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
   );
 }

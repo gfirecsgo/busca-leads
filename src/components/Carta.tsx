@@ -1,24 +1,23 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { ROTULO_SITUACAO } from "@/lib/classificar";
+import { textoDistancia } from "@/lib/geo";
 import { oportunidade } from "@/lib/oportunidade";
-import { ROTULO_COR, corDe, motivoDaCor } from "@/lib/qualidade";
 import type { Negocio } from "@/lib/tipos";
 import ContatosLinha from "./Contatos";
-import { Anel } from "./Painel";
+import { Icone } from "./Icones";
 import Detalhes, { type AcoesDiagnostico } from "./Oportunidade";
-
-const TEXTO_COR = { verde: "text-verde", laranja: "text-laranja", vermelho: "text-vermelho", cinza: "text-texto/70" };
+import SituacaoDoSite from "./Situacao";
 
 /**
- * A carta do negócio escolhido. No computador ela abre na coluna da direita, por cima da lista;
+ * A carta do negócio escolhido. No computador ela abre embaixo do mapa, com a lista ao lado;
  * no celular ela sobe de baixo e o mapa fica preso no alto. O mapa nunca some.
  */
 export default function Carta({
-  n, nicho, diagnostico, situacaoNaLista, mensagem, onPrevia, onAnterior, onProximo, onFechar,
+  n, nicho, distancia, diagnostico, situacaoNaLista, mensagem, onPrevia, onAnterior, onProximo, onFechar,
 }: {
   n: Negocio;
   nicho: string;
+  distancia: number | null;
   diagnostico: AcoesDiagnostico;
   /** o seletor de status, ou o botão de salvar quando ainda não está na lista */
   situacaoNaLista: React.ReactNode;
@@ -29,8 +28,6 @@ export default function Carta({
   onFechar: () => void;
 }) {
   const o = oportunidade(n, nicho);
-  const cor = corDe(n);
-  const motivo = motivoDaCor(n);
   const caixa = useRef<HTMLElement>(null);
   const fechar = useRef(onFechar);
   useEffect(() => {
@@ -55,52 +52,47 @@ export default function Carta({
       ref={caixa}
       tabIndex={-1}
       aria-label={`Detalhes de ${n.nome}`}
-      className="carta-entra painel rola overflow-y-auto overscroll-contain outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:h-[66dvh] max-lg:rounded-b-none lg:absolute lg:inset-0"
+      className="carta-entra rola overflow-y-auto overscroll-contain border-t border-borda bg-fundo outline-none max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:h-[66dvh] lg:min-h-0 lg:flex-1"
     >
-      <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-linha bg-[#17503c] px-5 py-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-xl font-bold leading-tight">{n.nome}</h2>
-          <p className="mt-1 text-[13px] text-texto/80">
-            {[nicho, n.bairro].filter(Boolean).join(", ")}
-            {n.nota && <span className="block">{n.nota.toLocaleString("pt-BR")} de 5 ({n.avaliacoes} avaliações)</span>}
-          </p>
-        </div>
+      <header className="sticky top-0 z-10 flex items-start gap-3 border-b border-linha bg-fundo px-4 py-3">
+        <h2 className="min-w-0 flex-1 self-center font-display text-xl font-bold leading-tight">{n.nome}</h2>
         <div className="flex shrink-0 gap-1">
-          <button onClick={onAnterior ?? undefined} disabled={!onAnterior} aria-label="Negócio anterior" className={botaoIcone}>‹</button>
-          <button onClick={onProximo ?? undefined} disabled={!onProximo} aria-label="Próximo negócio" className={botaoIcone}>›</button>
-          <button onClick={onFechar} aria-label="Fechar a carta" className={botaoIcone}>×</button>
+          <button onClick={onAnterior ?? undefined} disabled={!onAnterior} aria-label="Negócio anterior" className={soIcone}><Icone nome="anterior" /></button>
+          <button onClick={onProximo ?? undefined} disabled={!onProximo} aria-label="Próximo negócio" className={soIcone}><Icone nome="proximo" /></button>
+          <button onClick={onFechar} aria-label="Fechar" className={soIcone}><Icone nome="fechar" /></button>
         </div>
       </header>
 
-      <div className="px-5 pb-6 pt-4">
-        <div className="flex items-center gap-4">
-          <Anel o={o} tamanho={92} />
-          <p className="font-display text-xl font-bold capitalize">{o.faixa}</p>
-          <p className={`ml-auto text-right text-sm ${TEXTO_COR[cor]}`}>
-            {cor === "verde" ? ROTULO_SITUACAO[n.situacao] : ROTULO_COR[cor]}
-            {motivo && <span className="block text-[13px] text-texto/65">{motivo}</span>}
-          </p>
-        </div>
+      <div className="px-4 pb-6 pt-3">
+        <SituacaoDoSite n={n} />
+        <p className="mt-1 text-corpo text-suave">
+          {[nicho, n.bairro].filter(Boolean).join(", ")}
+          {distancia !== null && <>, a {textoDistancia(distancia)} do centro da busca</>}.
+          {n.nota && <> {n.nota.toLocaleString("pt-BR")} de 5 em {n.avaliacoes} avaliações.</>}
+        </p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {mensagem}
-          <button onClick={onPrevia} className={botaoTexto}>Prévia</button>
-          {n.site && <a href={n.site} target="_blank" rel="noreferrer" className={botaoTexto}>Site</a>}
-          {n.googleUrl && <a href={n.googleUrl} target="_blank" rel="noreferrer" className={botaoTexto}>Google Maps</a>}
+          <button onClick={onPrevia} className="botao">Prévia</button>
+          {situacaoNaLista}
         </div>
-        <div className="mt-3">{situacaoNaLista}</div>
 
-        <h3 className="mt-6 font-medium">Contatos</h3>
+        <h3 className="mb-1 mt-5 text-corpo font-semibold">Contatos</h3>
         <ContatosLinha n={n} />
+        {(n.site || n.googleUrl) && (
+          <p className="flex flex-wrap gap-x-4 text-corpo">
+            {n.site && <a href={n.site} target="_blank" rel="noreferrer" className="ligacao py-1 max-lg:py-2">Abrir o site</a>}
+            {n.googleUrl && <a href={n.googleUrl} target="_blank" rel="noreferrer" className="ligacao py-1 max-lg:py-2">Ver no Google Maps</a>}
+          </p>
+        )}
 
-        <h3 className="mb-3 mt-6 font-medium">Por que essa nota</h3>
+        <h3 className="mb-3 mt-5 border-t border-linha pt-4 font-display text-lg font-bold">
+          Nota {o.nota}, {o.faixa}
+        </h3>
         <Detalhes n={n} nicho={nicho} diagnostico={diagnostico} solto />
       </div>
     </section>
   );
 }
 
-const botaoIcone =
-  "grid size-9 place-items-center rounded-botao border border-linha bg-fundo/60 text-lg leading-none transition-colors hover:border-acento/60 disabled:opacity-35";
-const botaoTexto =
-  "rounded-botao border border-linha px-4 py-2 text-sm text-texto/85 transition-colors hover:border-texto/40 hover:text-texto";
+const soIcone = "botao w-11 !px-0 lg:w-[2.125rem]";
